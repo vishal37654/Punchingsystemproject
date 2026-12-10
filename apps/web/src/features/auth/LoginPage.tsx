@@ -49,14 +49,12 @@ export function LoginPage() {
           className="mb-4 h-10 rounded-lg bg-[#ffffff] p-1.5 shadow-sm ring-1 ring-black/5"
           wordmark={
             <p className="mb-4 text-base font-extrabold tracking-tight text-accent-600">
-              CanteenIQ
+              CANTEEN
             </p>
           }
         />
-        <h1 className="text-xl font-semibold text-slate-900">CanteenIQ</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Canteen punch analytics. Sign in to continue.
-        </p>
+        <h1 className="text-xl font-semibold text-slate-900">Canteen Analytics</h1>
+        <p className="mt-1 text-sm text-slate-600">Punch reporting. Sign in to continue.</p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div>

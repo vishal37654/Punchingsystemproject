@@ -173,18 +173,6 @@ function PersonHeader({
   )
 }
 
-/** A figure in a row of figures: smaller than a tile, because these are
- *  context for the roles below rather than the point of the page. */
-function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
-      <p className="text-xl font-bold text-slate-900">{value}</p>
-      {note && <p className="text-[11px] text-slate-500">{note}</p>}
-    </div>
-  )
-}
-
 function ChartCard({
   title,
   subtitle,
@@ -207,17 +195,6 @@ function ChartCard({
       )}
     </div>
   )
-}
-
-/** The scope figures the old Overview page carried, now stated once on the
- *  page that owns the scope. Counts rows and identifiers, never meals. */
-type Summary = {
-  total_punch_rows: number
-  unique_employees: number
-  departments: number
-  contractors: number
-  rejected_rows: number
-  last_import_at: string | null
 }
 
 export function RoleDashboardPage() {
@@ -258,20 +235,6 @@ export function RoleDashboardPage() {
     p_time_to: timeActive ? timeWindow.to : null,
     p_department: department,
   }
-
-  const summary = useQuery({
-    queryKey: ['dashboard-summary', range, department],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_dashboard_summary', {
-        p_from: range.from,
-        p_to: range.to,
-        p_source: null,
-        p_department: department,
-      })
-      if (error) throw error
-      return (Array.isArray(data) ? data[0] : data) as Summary | null
-    },
-  })
 
   const roles = useQuery({
     queryKey: ['punch-roles', range, timeArgs],
@@ -560,43 +523,6 @@ export function RoleDashboardPage() {
               note="Dates present in the data"
               icon={CalendarRange}
             />
-          </section>
-
-          {/* What the Overview page used to say, on the page that owns the
-              scope. These come from get_dashboard_summary, which takes a date
-              range and a department but no time-of-day window - so the note
-              says that rather than letting two figures quietly disagree. */}
-          <section className="card flex flex-wrap items-center gap-x-8 gap-y-4 p-4">
-            <Fact label="Unique identifiers" value={formatCount(summary.data?.unique_employees)} />
-            <Fact label="Departments" value={formatCount(summary.data?.departments)} />
-            <Fact
-              label="Contractors"
-              value={formatCount(summary.data?.contractors)}
-              note="CONTRACT LIST only"
-            />
-            <Fact
-              label="Rejected rows"
-              value={formatCount(summary.data?.rejected_rows)}
-              note="Counted per import batch"
-            />
-            <Fact
-              label="Last import"
-              value={
-                summary.data?.last_import_at
-                  ? new Date(summary.data.last_import_at).toLocaleString('en-IN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })
-                  : '—'
-              }
-              note="Data freshness"
-            />
-            <p className="w-full text-xs text-slate-400">
-              Across {formatCivilRange(range.from, range.to)}
-              {department ? ` · ${department}` : ''}
-              {timeActive ? ' · the time window does not apply to this row' : ''}. An identifier
-              is a code in the source, not a mapped person.
-            </p>
           </section>
 
           <h2 className="section-title">

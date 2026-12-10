@@ -2,7 +2,7 @@
   "name": "canteen-punching-management",
   "private": true,
   "version": "0.1.0",
-  "description": "CanteenIQ — canteen punch analytics: web PWA, Supabase schema and Gmail ingestion automation",
+  "description": "Canteen Analytics — punch reporting: web PWA, Supabase schema and Gmail ingestion automation",
   "scripts": {
     "dev": "npm --prefix apps/web run dev",
     "build": "npm --prefix apps/web run build",

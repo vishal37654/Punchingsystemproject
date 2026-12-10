@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'CanteenIQ — Canteen Punch Analytics',
-        short_name: 'CanteenIQ',
+        name: 'Canteen Analytics',
+        short_name: 'Canteen',
         description: 'Canteen punch analytics, imports and reporting',
         theme_color: '#0f172a',
         background_color: '#ffffff',

@@ -78,7 +78,7 @@ const NAV_BUTTON =
   'grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20'
 
 function Wordmark() {
-  return <span className="text-base font-extrabold tracking-tight text-accent-600">CanteenIQ</span>
+  return <span className="text-base font-extrabold tracking-tight text-accent-600">Canteen Analytics</span>
 }
 
 /** The plate is an explicit white, not the bg-white utility: that one is
@@ -133,9 +133,11 @@ export function AppShell() {
         >
           <Brand compact={collapsed} />
           <span className={cn('hidden min-w-0', collapsed ? '' : 'lg:block')}>
-            <span className="block font-display text-sm font-bold leading-tight">CanteenIQ</span>
+            <span className="block font-display text-sm font-bold leading-tight">
+              Canteen Analytics
+            </span>
             <span className="block truncate text-[11px] leading-tight text-white/75">
-              Canteen Punch Analytics
+              Punch reporting
             </span>
           </span>
         </div>
