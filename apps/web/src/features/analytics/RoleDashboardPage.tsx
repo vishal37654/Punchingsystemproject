@@ -11,7 +11,6 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { format, subDays } from 'date-fns'
 import { ArrowLeft, ChevronRight, Table2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
@@ -29,6 +28,16 @@ import {
   ZAxis,
 } from 'recharts'
 
+import { DateRangePicker, type CivilRange } from '@/components/DateRangePicker'
+import { TimeWindowPicker } from '@/components/TimeWindowPicker'
+import {
+  NO_TIME_WINDOW,
+  formatCivilRange,
+  isTimeWindowSet,
+  to12Hour,
+  toCivil,
+  type TimeWindow,
+} from '@/lib/civil'
 import { supabase } from '@/lib/supabase'
 import { formatCount } from '@/lib/utils'
 import { VIZ, axisProps, fillHours, minutesToClock, timeToMinutes } from '@/lib/viz'
@@ -119,8 +128,12 @@ const tooltipStyle = {
 } as const
 
 export function RoleDashboardPage() {
-  const [from, setFrom] = useState(() => format(subDays(new Date(), 29), 'yyyy-MM-dd'))
-  const [to, setTo] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [range, setRange] = useState<CivilRange>(() => {
+    const start = new Date()
+    start.setDate(start.getDate() - 29)
+    return { from: toCivil(start), to: toCivil(new Date()) }
+  })
+  const [timeWindow, setTimeWindow] = useState<TimeWindow>(NO_TIME_WINDOW)
   const [role, setRole] = useState<Role | null>(null)
   const [person, setPerson] = useState<Member | null>(null)
   const [showTables, setShowTables] = useState(false)
@@ -132,16 +145,25 @@ export function RoleDashboardPage() {
     return (data ?? []) as T
   }
 
+  /** Null, not an empty string: the RPCs read a null bound as "no time filter",
+   *  which is what keeps rows with no recorded time in the counts. */
+  const timeActive = isTimeWindowSet(timeWindow)
+  const timeArgs = {
+    p_time_from: timeActive ? timeWindow.from : null,
+    p_time_to: timeActive ? timeWindow.to : null,
+  }
+
   const roles = useQuery({
-    queryKey: ['punch-roles', from, to],
-    queryFn: rpc<Role[]>('get_punch_roles', { p_from: from, p_to: to }),
+    queryKey: ['punch-roles', range, timeArgs],
+    queryFn: rpc<Role[]>('get_punch_roles', { p_from: range.from, p_to: range.to, ...timeArgs }),
   })
 
   const roleArgs = {
-    p_from: from,
-    p_to: to,
+    p_from: range.from,
+    p_to: range.to,
     p_sheet: role?.source_sheet ?? null,
     p_category: role?.category ?? null,
+    ...timeArgs,
   }
 
   const members = useQuery({
@@ -169,18 +191,27 @@ export function RoleDashboardPage() {
   })
 
   const personPunches = useQuery({
-    queryKey: ['person-punches', from, to, role?.source_sheet, person?.identifier],
+    queryKey: ['person-punches', range, timeArgs, role?.source_sheet, person?.identifier],
     enabled: Boolean(role && person),
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('punch_events')
         .select('id, punch_date, punch_time, department_snapshot, location_snapshot')
         .eq('source_sheet', role!.source_sheet)
         .eq('source_employee_identifier', person!.identifier)
-        .gte('punch_date', from)
-        .lte('punch_date', to)
-        .order('punch_date')
-        .order('punch_time')
+        .gte('punch_date', range.from)
+        .lte('punch_date', range.to)
+      // The same window the RPCs apply, including the wrap past midnight, so
+      // one person's view never disagrees with the role they came from.
+      if (timeActive) {
+        query =
+          timeWindow.from <= timeWindow.to
+            ? query.gte('punch_time', timeWindow.from).lte('punch_time', timeWindow.to)
+            : query.or(
+                `punch_time.gte.${timeWindow.from},punch_time.lte.${timeWindow.to}`,
+              )
+      }
+      const { data, error } = await query.order('punch_date').order('punch_time')
       if (error) throw error
       return (data ?? []) as unknown as PersonPunch[]
     },
@@ -248,7 +279,8 @@ export function RoleDashboardPage() {
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Role dashboard</h1>
           <p className="text-sm text-slate-500">
-            {role ? roleLabel(role) : 'All roles'} · {from} to {to}
+            {role ? roleLabel(role) : 'All roles'} · {formatCivilRange(range.from, range.to)}
+            {timeActive && ` · ${to12Hour(timeWindow.from)}–${to12Hour(timeWindow.to)}`}
             {person && ` · ${person.employee_name ?? person.identifier}`}
           </p>
         </div>
@@ -263,27 +295,15 @@ export function RoleDashboardPage() {
       </header>
 
       {/* One filter row for the whole page: no chart carries its own controls. */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <label className="text-sm">
-          <span className="block text-xs font-medium text-slate-700">From</span>
-          <input
-            type="date"
-            value={from}
-            max={to}
-            onChange={(e) => { setFrom(e.target.value); setPerson(null) }}
-            className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="block text-xs font-medium text-slate-700">To</span>
-          <input
-            type="date"
-            value={to}
-            min={from}
-            onChange={(e) => { setTo(e.target.value); setPerson(null) }}
-            className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-          />
-        </label>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <DateRangePicker
+          value={range}
+          onChange={(next) => { setRange(next); setPerson(null) }}
+        />
+        <TimeWindowPicker
+          value={timeWindow}
+          onChange={(next) => { setTimeWindow(next); setPerson(null) }}
+        />
         {role && (
           <button
             type="button"

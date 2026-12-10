@@ -577,6 +577,30 @@ async function profile(db) {
     union all select 'version', count(version)::int,
            count(distinct version)::int from executive_punch_raw`)
 
+  // The time window wraps past midnight when the start is later than the end.
+  // The data has 02:xx punches, so a non-wrapping comparison would return
+  // nothing for exactly the night shift that most needs looking at.
+  await show('time window: all day, morning, and a window across midnight', `
+    select 'no window      ' as window, coalesce(sum(punches), 0)::int as punches
+    from get_punch_roles('2000-01-01', '2100-01-01')
+    union all select '06:00-09:00    ', coalesce(sum(punches), 0)::int
+    from get_punch_roles('2000-01-01', '2100-01-01', '06:00', '09:00')
+    union all select '22:00-04:00 wrap', coalesce(sum(punches), 0)::int
+    from get_punch_roles('2000-01-01', '2100-01-01', '22:00', '04:00')`)
+
+  // The wrap must equal its two halves, and must not equal the inverted window.
+  await show('time window: wrap reconciles with its halves', `
+    with w as (
+      select
+        (select coalesce(sum(punches), 0)::int from get_punch_roles('2000-01-01', '2100-01-01', '22:00', '04:00')) as wrap,
+        (select coalesce(sum(punches), 0)::int from get_punch_roles('2000-01-01', '2100-01-01', '22:00', '23:59:59')) as late,
+        (select coalesce(sum(punches), 0)::int from get_punch_roles('2000-01-01', '2100-01-01', '00:00', '04:00')) as early,
+        (select coalesce(sum(punches), 0)::int from get_punch_roles('2000-01-01', '2100-01-01', '04:00', '22:00')) as daytime
+    )
+    select wrap, late, early, daytime,
+           case when wrap = late + early then 'OK' else 'MISMATCH' end as halves_add_up
+    from w`)
+
   await show('CONTRACT category values', `
     select coalesce(category, '(null)') as category, count(*)::int as punches
     from contract_punch_raw group by 1 order by 2 desc`)
