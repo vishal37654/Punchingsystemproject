@@ -120,18 +120,77 @@ export function AppShell() {
   const primary = visible.filter((item) => item.primary).slice(0, 4)
 
   return (
-    <div
-      className={cn(
-        'min-h-dvh bg-shell lg:grid',
-        collapsed ? 'lg:grid-cols-[4.75rem_1fr]' : 'lg:grid-cols-[16.5rem_1fr]',
-      )}
-    >
-      {/* Desktop rail */}
-      <aside className="hidden border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-        <div className={cn('border-b border-slate-100 py-5', collapsed ? 'px-2' : 'px-5')}>
+    <div className="min-h-dvh bg-shell">
+      {/* One bar across the whole width, the brand in a segment the width of
+          the rail below it, so the two line up at every state. h-16 is a
+          number the rail's sticky offset depends on - change both or neither. */}
+      <header className="sticky top-0 z-40 flex h-16 items-center gap-2.5 bg-nav pr-4 text-white shadow-[0_10px_26px_-20px_rgb(10_82_186/0.95)] lg:pr-6">
+        <div
+          className={cn(
+            'flex h-full shrink-0 items-center gap-3 px-4',
+            collapsed ? 'lg:w-[4.75rem] lg:justify-center lg:px-2' : 'lg:w-[16.5rem]',
+          )}
+        >
           <Brand compact={collapsed} />
+          <span className={cn('hidden min-w-0', collapsed ? '' : 'lg:block')}>
+            <span className="block font-display text-sm font-bold leading-tight">CanteenIQ</span>
+            <span className="block truncate text-[11px] leading-tight text-white/75">
+              Canteen Punch Analytics
+            </span>
+          </span>
         </div>
-        <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 pt-2">
+
+        <button
+          type="button"
+          aria-label="Open navigation"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+          className={cn(NAV_BUTTON, 'lg:hidden')}
+        >
+          <Menu className="size-5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+          aria-pressed={collapsed}
+          title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+          className={cn(NAV_BUTTON, 'hidden lg:grid')}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="size-5" aria-hidden />
+          ) : (
+            <PanelLeftClose className="size-5" aria-hidden />
+          )}
+        </button>
+
+        <span className="ml-auto" />
+
+        {/* Gated on the same permission as the page it opens: a glyph that
+            lands on "no access" is worse than no glyph. */}
+        {permissions.has('punch.view') && (
+          <Link
+            to="/punches"
+            title="Search punches"
+            aria-label="Search punches"
+            className={NAV_BUTTON}
+          >
+            <Search className="size-4" aria-hidden />
+          </Link>
+        )}
+        <ThemeSwitch />
+        <AccountMenu />
+      </header>
+
+      <div
+        className={cn(
+          'lg:grid',
+          collapsed ? 'lg:grid-cols-[4.75rem_1fr]' : 'lg:grid-cols-[16.5rem_1fr]',
+        )}
+      >
+      {/* Desktop rail, starting under the bar. */}
+      <aside className="hidden border-r border-slate-200 bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col">
+        <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 pt-4">
           {!collapsed && (
             <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
               Menu
@@ -141,70 +200,9 @@ export function AppShell() {
         </nav>
       </aside>
 
-      <div className="flex min-h-dvh flex-col">
-        {/* One top bar on every width. The account menu is the only way out,
-            so it must never be somewhere a long page can push off screen. */}
-        {/* The bar is the darkest surface on screen and everything in it is
-            white: chrome sits behind the data rather than competing with it.
-            Only controls that do something are here - the reference bar's
-            support and chat glyphs would be buttons that lead nowhere. */}
-        <header className="sticky top-0 z-30 flex items-center gap-2.5 bg-nav px-4 py-2.5 text-white shadow-[0_10px_26px_-20px_rgb(10_82_186/0.95)] lg:px-6">
-          <button
-            type="button"
-            aria-label="Open navigation"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen(true)}
-            className={cn(NAV_BUTTON, 'lg:hidden')}
-          >
-            <Menu className="size-5" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-            aria-pressed={collapsed}
-            title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-            className={cn(NAV_BUTTON, 'hidden lg:grid')}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="size-5" aria-hidden />
-            ) : (
-              <PanelLeftClose className="size-5" aria-hidden />
-            )}
-          </button>
-
-          {/* The artwork on small screens, where the rail that carries it is
-              closed; the name and what it does on wide ones. */}
-          <span className="lg:hidden">
-            <Brand compact />
-          </span>
-          <span className="hidden min-w-0 lg:block">
-            <span className="block font-display text-base font-bold leading-tight">CanteenIQ</span>
-            <span className="block truncate text-[11px] leading-tight text-white/75">
-              Canteen Punch Analytics
-            </span>
-          </span>
-
-          <span className="ml-auto" />
-
-          {/* Gated on the same permission as the page it opens: a glyph that
-              lands on "no access" is worse than no glyph. */}
-          {permissions.has('punch.view') && (
-            <Link
-              to="/punches"
-              title="Search punches"
-              aria-label="Search punches"
-              className={NAV_BUTTON}
-            >
-              <Search className="size-4" aria-hidden />
-            </Link>
-          )}
-          <ThemeSwitch />
-          <AccountMenu />
-        </header>
-
+      <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
         {drawerOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="fixed inset-0 z-50 lg:hidden">
             <div
               className="absolute inset-0 bg-slate-900/50"
               onClick={() => setDrawerOpen(false)}
@@ -256,6 +254,7 @@ export function AppShell() {
             )
           })}
         </nav>
+      </div>
       </div>
     </div>
   )
