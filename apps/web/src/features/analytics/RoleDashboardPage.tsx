@@ -158,7 +158,6 @@ export function RoleDashboardPage() {
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(NO_TIME_WINDOW)
   const [role, setRole] = useState<Role | null>(null)
   const [person, setPerson] = useState<Member | null>(null)
-  const [showTables, setShowTables] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
   /** Set by clicking a bar in the breakdown chart. Narrows the people list to
    *  one Door or one department. */
@@ -376,14 +375,6 @@ export function RoleDashboardPage() {
               All roles
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setShowTables((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm text-slate-600 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)] hover:text-slate-900"
-          >
-            <Table2 className="size-4" />
-            {showTables ? 'Hide numbers' : 'Show numbers'}
-          </button>
           <DateRangePicker
             value={range}
             onChange={(next) => { setRange(next); setPerson(null) }}
@@ -800,22 +791,31 @@ export function RoleDashboardPage() {
             </div>
           </div>
 
-          {showTables && (
-            <ChartCard title="Hour distribution, as numbers" subtitle="The chart above, read exactly">
-              <div className="overflow-x-auto">
-                <table className="text-left text-xs">
-                  <tbody>
-                    <tr className="text-slate-500">
-                      {hourly.map((h) => <th key={h.hour} className="px-2 py-1 font-medium">{h.label}</th>)}
-                    </tr>
-                    <tr>
-                      {hourly.map((h) => <td key={h.hour} className="px-2 py-1">{h.punches}</td>)}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </ChartCard>
-          )}
+          {/* The toolbar toggle is gone, but the chart's exact values are not:
+              without this, a figure is reachable only by hovering it, which
+              leaves out anyone not using a mouse. A native disclosure needs no
+              state, stays shut, and is one keystroke away. */}
+          <details className="card p-4 text-sm">
+            <summary className="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-800">
+              Hour distribution as numbers
+            </summary>
+            <div className="mt-3 overflow-x-auto">
+              <table className="text-left text-xs">
+                <tbody>
+                  <tr className="text-slate-500">
+                    {hourly.map((h) => (
+                      <th key={h.hour} className="px-2 py-1 font-medium">{h.label}</th>
+                    ))}
+                  </tr>
+                  <tr>
+                    {hourly.map((h) => (
+                      <td key={h.hour} className="px-2 py-1">{h.punches}</td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
         </>
       )}
 
