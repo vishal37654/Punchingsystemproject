@@ -18,11 +18,6 @@
   --color-shell: #eef1f7;
   --color-shell-deep: #e6eaf3;
 
-  /* Deep ink, for surfaces that stay dark in both themes - the table header. */
-  --color-navy-900: #0d1424;
-  --color-navy-800: #0a3a7d;
-  --color-navy-700: #1d2840;
-
   /* Accent: interface chrome. The blue is read off the customer's own site,
      not an official brand token - if they publish one, replace these five
      values and nothing else changes. */

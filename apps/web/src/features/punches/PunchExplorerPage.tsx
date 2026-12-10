@@ -254,7 +254,7 @@ export function PunchExplorerPage() {
         <div className="overflow-x-auto px-4 pb-4">
           <table className="w-full border-separate border-spacing-0 text-left text-sm">
             <thead>
-              <tr className="bg-navy-800 text-xs font-semibold text-white">
+              <tr className="bg-accent-600 text-xs font-semibold text-white">
                 {COLUMNS.map((column, i) => (
                   <th
                     key={column.key}
