@@ -131,15 +131,10 @@ export function AppShell() {
             collapsed ? 'lg:w-[4.75rem] lg:justify-center lg:px-2' : 'lg:w-[16.5rem]',
           )}
         >
+          {/* The artwork alone. The app's name is in the tab title and on the
+              sign-in card; repeating it beside the customer's own mark only
+              crowded it. */}
           <Brand compact={collapsed} />
-          <span className={cn('hidden min-w-0', collapsed ? '' : 'lg:block')}>
-            <span className="block font-display text-sm font-bold leading-tight">
-              Canteen Analytics
-            </span>
-            <span className="block truncate text-[11px] leading-tight text-white/75">
-              Punch reporting
-            </span>
-          </span>
         </div>
 
         <button
