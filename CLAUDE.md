@@ -4,16 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state of this repository
 
-Milestone 1 (Foundation) is partially built. `docs/PRD.md` is the authoritative
+Milestone 1 (Foundation) is built and the schema is live. Data gets in
+through the browser upload page; the Gmail job is not written. `docs/PRD.md` is the authoritative
 specification — 1919 lines, 22 sections, prescriptive about the stack, the table
 definitions, the permission codes and the RPC names. Read it before proposing
 anything structural; follow it or raise the conflict explicitly.
 
 ```
-apps/web/              React + TS + Vite PWA: auth, routing, shell, Overview page
+apps/web/              React + TS + Vite PWA: auth, routing, shell, Overview, workbook upload
 automation/apps-script/ Normalize.js + Parse.js + Batch.js (tested) + Config.js; Gmail/Drive/HTTP not written
 automation/tests/      node --test over the pure normalization logic
-supabase/migrations/   0001..0005 — full v1 schema, RLS, dashboard RPC
+automation/db-apply.mjs  applies migrations, probes RLS, smoke-tests an import
+supabase/migrations/   0001..0007 — schema, RLS, dashboard RPC, manual upload, normalization
 supabase/seed.sql      permissions, roles, role_permissions
 test-fixtures/         4 synthetic workbooks + generate.py
 docs/PRD.md            the spec
@@ -24,9 +26,17 @@ employee data. It is gitignored. Never commit it, never use it as a fixture,
 never put its rows in a demo or a prompt. Use `test-fixtures/` — `generate.py`
 rebuilds those from synthetic people and mirrors every real-file quirk.
 
-The migrations have **never been executed**: no Docker, `psql` or Supabase CLI
-was available in the environment where they were written. Treat them as
-unverified SQL until they have been applied to a scratch Supabase project.
+The migrations **have been applied** to the live Supabase project and the
+access model was probed rather than assumed: `anon` is refused every table and
+the dashboard RPC, a user with no profile sees zero punch rows, and an
+administrator can run an upload but cannot file a batch under another user or
+delete a punch row. `node automation/db-apply.mjs --verify` re-runs those
+probes; `--smoke` runs a whole import end to end and rolls it back.
+
+Connection details live in a gitignored `.env` at the repo root
+(`SUPABASE_PROJECT_REF`, `SUPABASE_DB_HOST`, `SUPABASE_DB_PORT`,
+`SUPABASE_DB_PASSWORD`) — never on the command line. The host is the
+**`aws-1`** pooler: `aws-0` returns `tenant/user postgres.<ref> not found`.
 
 ## Commands
 
@@ -40,6 +50,17 @@ npm test                          # web + automation
 npm run fixtures                  # regenerate synthetic workbooks
 npm run inspect -- "<workbook>"   # dry-run a workbook through the import rules
 ```
+
+```bash
+node automation/db-apply.mjs            # apply pending migrations in one transaction
+node automation/db-apply.mjs --check    # tables, RLS coverage, policy and seed counts
+node automation/db-apply.mjs --verify   # impersonate anon/admin/stranger, prove RLS
+node automation/db-apply.mjs --smoke    # one import end to end, then roll back
+node automation/db-apply.mjs --grant-admin "Name"
+```
+
+Applied migrations are recorded in `app.schema_migrations`, so the apply is
+re-runnable. Add a numbered file to `supabase/migrations/` and re-run.
 
 `npm run inspect` is the fastest way to check a change against real data: it
 runs Parse.js and Batch.js over a workbook and prints counts, rejections and
@@ -74,6 +95,30 @@ Three runtimes, no always-on server. The no-server constraint is the reason for 
 
 Stack is fixed by spec §7: Tailwind + shadcn/ui, Recharts, TanStack Table, TanStack Query, React Hook Form + Zod, React Router, Vite PWA plugin.
 
+### Getting data in, today
+
+The Gmail path is not built. `/imports/upload` reads an `.xlsx` in the browser
+and writes all three layers in one action: `import_batches` → raw tables →
+`normalize_import_batch(batch_id)` → `punch_events`.
+
+The import rules are **not** reimplemented for the browser.
+`apps/web/src/lib/import-engine.ts` loads `Normalize.js`, `Parse.js` and
+`Batch.js` verbatim with Vite's `?raw` and evaluates them in one shared scope —
+the environment Apps Script already gives them. One copy of the logic, three
+runtimes. Changing a parse rule means changing those files and nothing else.
+`workbook-reader.ts` matches `inspect-workbook.mjs` library-for-library and
+cell-for-cell, so `npm run inspect` and the upload page agree.
+
+`buildRows` takes a synchronous hash callback and the browser's only SHA-256 is
+async; the parser already stores each row's canonical string, so they are
+hashed up front and the callback becomes a lookup. Do not substitute a
+synchronous non-SHA-256 hash: the digest has to match the Apps Script one.
+
+`buildImportPayload` accepts `context.source === 'MANUAL'`: no email to key on,
+`email_import` comes back null and `import_batches.email_import_id` stays null.
+Idempotency then rests on `file_sha256`, which stays non-unique — a repeat
+upload warns and lists the earlier batches rather than failing.
+
 ### Data flows through three layers, never two
 
 `contract_punch_raw` / `executive_punch_raw` (one table per source sheet, all source columns verbatim) → `punch_events` (normalized analytics layer, snapshots + nullable FKs) → SQL RPCs → UI.
@@ -84,6 +129,12 @@ The two raw tables are **not** merged and must stay separately addressable. The 
 
 - The browser holds only `VITE_SUPABASE_URL` and the anon key. The service-role key must never reach a frontend bundle or a Cloudflare Pages env var.
 - Apps Script authenticates to the ingestion endpoint with its own high-entropy secret (optionally HMAC-SHA256 over timestamp + body, rejecting stale/replayed requests) — independent of user sessions.
+- Browser writes are gated on `imports.retry` (migration 0006): insert only,
+  never update or delete on punch rows; a batch must carry
+  `started_by = auth.uid()`; raw rows are accepted only against an unfinished
+  batch the same user started. A policy subquery runs under the caller's own
+  RLS, so `import_batches_select_own` exists to make those EXISTS checks work —
+  the two go together.
 - **Permissions are enforced in the database, not the UI.** RLS on every exposed table, deny by default. Menu visibility is cosmetic. Exports must obey the same row-level rules as the screen. Use the permission codes from spec §4.2 (`dashboard.view`, `imports.retry`, `roles.manage`, …) — not hard-coded role string checks.
 
 ## Data handling invariants
