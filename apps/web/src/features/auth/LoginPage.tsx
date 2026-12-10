@@ -46,7 +46,7 @@ function PanelPhoto() {
       alt=""
       aria-hidden
       onError={() => setFailed(true)}
-      className="absolute inset-0 size-full object-cover opacity-35"
+      className="absolute inset-0 size-full object-cover"
     />
   )
 }
@@ -127,7 +127,9 @@ export function LoginPage() {
         <PanelPhoto />
         <div
           aria-hidden
-          className="absolute inset-0 bg-gradient-to-br from-accent-600/85 via-accent-600/70 to-[#052a62]/95"
+          // Heavy enough that white type clears 4.5:1 over the brightest part
+          // of the photograph - the sky - not just over the dark lower half.
+          className="absolute inset-0 bg-gradient-to-br from-accent-600/92 via-accent-600/80 to-[#052a62]/97"
         />
         <div className="relative flex h-full flex-col">
           <Logo
