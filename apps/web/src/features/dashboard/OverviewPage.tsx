@@ -8,7 +8,6 @@ import { formatCount } from '@/lib/utils'
 type DashboardSummary = {
   total_punch_rows: number
   unique_employees: number
-  unmapped_source_employees: number
   departments: number
   contractors: number
   canteen_locations: number
@@ -127,12 +126,7 @@ export function OverviewPage() {
         <Kpi
           label="Unique employees"
           value={formatCount(data?.unique_employees)}
-          note="Distinct mapped canonical employees"
-        />
-        <Kpi
-          label="Unmapped source IDs"
-          value={formatCount(data?.unmapped_source_employees)}
-          note="Excluded from unique employees"
+          note="Distinct employee codes in the source"
         />
         <Kpi label="Departments" value={formatCount(data?.departments)} />
         <Kpi

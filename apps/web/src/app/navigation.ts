@@ -29,7 +29,7 @@ export const ALL_NAV_ITEMS: NavItem[] = [
   { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.view', primary: true, built: true },
   { path: '/imports', label: 'Import History', permission: 'imports.view' },
   { path: '/automation', label: 'Email Automation', permission: 'automation.manage' },
-  { path: '/mappings/employees', label: 'Employee Mapping', permission: 'mappings.manage', primary: true, built: true },
+  { path: '/mappings/employees', label: 'Employee Mapping', permission: 'mappings.manage' },
   { path: '/mappings/canteens', label: 'Canteen Mapping', permission: 'mappings.manage' },
   { path: '/users', label: 'Users & Roles', permission: 'users.view' },
   { path: '/audit', label: 'Audit Logs', permission: 'audit.view' },

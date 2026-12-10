@@ -30,11 +30,8 @@ type PunchRow = {
   source_employee_identifier: string
   employee_name_snapshot: string | null
   department_snapshot: string | null
-  contractor_snapshot: string | null
-  location_snapshot: string | null
   punch_date: string
   punch_time: string | null
-  employee_id: string | null
   event_semantics_status: string
 }
 
@@ -53,8 +50,7 @@ export function PunchExplorerPage() {
         .from('punch_events')
         .select(
           'id, source_sheet, source_employee_identifier, employee_name_snapshot,' +
-            ' department_snapshot, contractor_snapshot, location_snapshot,' +
-            ' punch_date, punch_time, employee_id, event_semantics_status',
+            ' department_snapshot, punch_date, punch_time, event_semantics_status',
           { count: 'exact' },
         )
         .gte('punch_date', from)
@@ -157,18 +153,15 @@ export function PunchExplorerPage() {
               <th className="px-3 py-2">Identifier</th>
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Department</th>
-              <th className="px-3 py-2">Contractor</th>
-              <th className="px-3 py-2">Door</th>
-              <th className="px-3 py-2">Employee</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {isPending && (
-              <tr><td colSpan={9} className="px-3 py-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">Loading…</td></tr>
             )}
             {!isPending && data?.rows.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-6 text-center text-slate-500">
+                <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
                   No punches in this range.
                 </td>
               </tr>
@@ -189,15 +182,6 @@ export function PunchExplorerPage() {
                 </td>
                 <td className="px-3 py-2">{row.employee_name_snapshot ?? '—'}</td>
                 <td className="px-3 py-2">{row.department_snapshot ?? '—'}</td>
-                <td className="px-3 py-2">{row.contractor_snapshot ?? '—'}</td>
-                <td className="px-3 py-2">{row.location_snapshot ?? '—'}</td>
-                <td className="px-3 py-2">
-                  {row.employee_id ? (
-                    <span className="text-emerald-700">mapped</span>
-                  ) : (
-                    <span className="text-amber-700">unmapped</span>
-                  )}
-                </td>
               </tr>
             ))}
           </tbody>
@@ -231,8 +215,8 @@ export function PunchExplorerPage() {
       </div>
 
       <p className="text-xs text-slate-500">
-        Snapshot columns hold the source text as it was on the day of import. “Unmapped” means the
-        identifier has no approved employee record yet; employees are never matched by name.
+        Columns hold the source text as it was on the day of import. Contractor and Door are stored
+        for CONTRACT LIST rows and are not shown here.
       </p>
     </div>
   )
