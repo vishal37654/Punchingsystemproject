@@ -41,6 +41,10 @@
   --color-shell: #eef1f7;
   --color-shell-deep: #e6eaf3;
 
+  /* The top bar. A deep step of the same blue, not a navy: the bar is chrome,
+     so it is the darkest thing on screen and everything in it is white. */
+  --color-nav: #072f6b;
+
   /* Accent: interface chrome. The blue is read off the customer's own site,
      not an official brand token - if they publish one, replace these five
      values and nothing else changes. */
@@ -173,6 +177,9 @@ table th {
    named here too - otherwise the translucent top bar keeps the light shell
    colour over a dark page. */
 .dark .bg-shell\/90 { background-color: rgb(11 17 31 / 0.9); }
+/* In dark mode the bar steps down with everything else, or it becomes the
+   brightest object on a dark page. */
+.dark .bg-nav { background-color: #0c1628; }
 .dark .bg-slate-50\/70 { background-color: rgb(24 34 58 / 0.7); }
 
 .dark .border-slate-100 { border-color: #223052; }

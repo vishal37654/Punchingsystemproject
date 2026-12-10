@@ -14,9 +14,9 @@
  * control.
  */
 
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 
 import { Logo } from '@/components/Logo'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -73,6 +73,9 @@ function NavItems({
     </>
   )
 }
+
+const NAV_BUTTON =
+  'grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20'
 
 function Wordmark() {
   return <span className="text-base font-extrabold tracking-tight text-accent-600">CanteenIQ</span>
@@ -141,13 +144,17 @@ export function AppShell() {
       <div className="flex min-h-dvh flex-col">
         {/* One top bar on every width. The account menu is the only way out,
             so it must never be somewhere a long page can push off screen. */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-shell/90 px-4 py-2.5 backdrop-blur lg:px-8">
+        {/* The bar is the darkest surface on screen and everything in it is
+            white: chrome sits behind the data rather than competing with it.
+            Only controls that do something are here - the reference bar's
+            support and chat glyphs would be buttons that lead nowhere. */}
+        <header className="sticky top-0 z-30 flex items-center gap-2.5 bg-nav px-4 py-2.5 text-white shadow-[0_8px_24px_-18px_rgb(7_47_107/0.9)] lg:px-6">
           <button
             type="button"
             aria-label="Open navigation"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+            className={cn(NAV_BUTTON, 'lg:hidden')}
           >
             <Menu className="size-5" aria-hidden />
           </button>
@@ -157,7 +164,7 @@ export function AppShell() {
             aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
             aria-pressed={collapsed}
             title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-            className="hidden rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-slate-800 lg:block"
+            className={cn(NAV_BUTTON, 'hidden lg:grid')}
           >
             {collapsed ? (
               <PanelLeftOpen className="size-5" aria-hidden />
@@ -165,10 +172,33 @@ export function AppShell() {
               <PanelLeftClose className="size-5" aria-hidden />
             )}
           </button>
+
+          {/* The artwork on small screens, where the rail that carries it is
+              closed; the name and what it does on wide ones. */}
           <span className="lg:hidden">
             <Brand compact />
           </span>
+          <span className="hidden min-w-0 lg:block">
+            <span className="block font-display text-base font-bold leading-tight">CanteenIQ</span>
+            <span className="block truncate text-[11px] leading-tight text-white/60">
+              Canteen Punch Analytics
+            </span>
+          </span>
+
           <span className="ml-auto" />
+
+          {/* Gated on the same permission as the page it opens: a glyph that
+              lands on "no access" is worse than no glyph. */}
+          {permissions.has('punch.view') && (
+            <Link
+              to="/punches"
+              title="Search punches"
+              aria-label="Search punches"
+              className={NAV_BUTTON}
+            >
+              <Search className="size-4" aria-hidden />
+            </Link>
+          )}
           <ThemeSwitch />
           <AccountMenu />
         </header>

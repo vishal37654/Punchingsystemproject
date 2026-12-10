@@ -33,8 +33,10 @@ export function ThemeSwitch() {
         aria-hidden
         className={cn(
           'relative flex h-7 w-12 items-center rounded-full px-1 transition-colors',
-          dark ? 'bg-accent-600' : 'bg-slate-200',
-          'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-600',
+          // On the bar, not on a card: the off state is the bar showing
+          // through rather than a light grey that would glare.
+          dark ? 'bg-accent-500' : 'bg-white/25',
+          'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white',
         )}
       >
         <span

@@ -157,7 +157,7 @@ export function AccountMenu() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-xl bg-white py-1.5 pl-1.5 pr-3 text-left shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)]"
+        className="flex items-center gap-2.5 rounded-xl bg-white/10 py-1.5 pl-1.5 pr-3 text-left ring-1 ring-white/15 transition hover:bg-white/20"
       >
         {profile?.avatar_url ? (
           <img
@@ -169,10 +169,8 @@ export function AccountMenu() {
           <Initial name={name} className="size-8 text-xs" />
         )}
         <span className="hidden sm:block">
-          <span className="block max-w-32 truncate text-xs font-semibold text-slate-800">
-            {name}
-          </span>
-          <span className="block text-[10px] text-slate-500">{level}</span>
+          <span className="block max-w-32 truncate text-xs font-semibold text-white">{name}</span>
+          <span className="block text-[10px] text-white/70">{level}</span>
         </span>
       </button>
 
