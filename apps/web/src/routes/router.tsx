@@ -4,6 +4,7 @@ import { PlaceholderPage } from '@/app/PlaceholderPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute, RequirePermission } from '@/features/auth/ProtectedRoute'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
+import { PunchExplorerPage } from '@/features/punches/PunchExplorerPage'
 import type { Permission } from '@/types/permissions'
 
 /** Routes not yet implemented, each still behind its own permission guard so the
@@ -14,7 +15,6 @@ const pending: { path: string; permission: Permission; milestone: string }[] = [
   { path: 'analytics/contractors', permission: 'analytics.view', milestone: 'Milestone 4' },
   { path: 'analytics/canteens', permission: 'analytics.view', milestone: 'Milestone 4' },
   { path: 'analytics/employees', permission: 'employee.view', milestone: 'Milestone 4' },
-  { path: 'punches', permission: 'punch.view', milestone: 'Milestone 4' },
   { path: 'duplicates', permission: 'duplicates.review', milestone: 'Milestone 4' },
   { path: 'reports', permission: 'reports.view', milestone: 'Milestone 4' },
   { path: 'imports', permission: 'imports.view', milestone: 'Milestone 2' },
@@ -37,6 +37,10 @@ export const router = createBrowserRouter([
           {
             element: <RequirePermission permission="dashboard.view" />,
             children: [{ index: true, element: <OverviewPage /> }],
+          },
+          {
+            element: <RequirePermission permission="punch.view" />,
+            children: [{ path: 'punches', element: <PunchExplorerPage /> }],
           },
           {
             // imports.view gates the page; the Import button additionally needs

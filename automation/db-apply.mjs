@@ -171,6 +171,32 @@ async function report(db) {
     console.log(`seed: ${c.roles} roles, ${c.permissions} permissions, ${c.role_permissions} grants, ${c.profiles} profiles`)
   }
 
+  const hasBatches = tables.rows.some((r) => r.table_name === 'import_batches')
+  if (hasBatches) {
+    const d = await db.query(`
+      select
+        (select count(*) from import_batches) as batches,
+        (select count(*) from contract_punch_raw) as contract_raw,
+        (select count(*) from executive_punch_raw) as executive_raw,
+        (select count(*) from punch_events) as events,
+        (select count(*) from processing_errors) as errors
+    `)
+    const c = d.rows[0]
+    console.log(`data: ${c.batches} batches, raw ${c.contract_raw} CONTRACT + ${c.executive_raw} EXECUTIVE, ` +
+      `${c.events} punch events, ${c.errors} rejections`)
+
+    const recent = await db.query(`
+      select source_filename, status, created_at,
+             contract_rows_accepted, executive_rows_accepted, rows_rejected
+      from import_batches order by created_at desc limit 5
+    `)
+    for (const b of recent.rows) {
+      console.log(`  ${b.created_at.toISOString()}  ${String(b.status).padEnd(10)} ` +
+        `${b.source_filename ?? '-'}  accepted ${b.contract_rows_accepted}+${b.executive_rows_accepted}, ` +
+        `rejected ${b.rows_rejected}`)
+    }
+  }
+
   const users = await db.query(`
     select email, created_at, email_confirmed_at, banned_until, deleted_at,
            last_sign_in_at, encrypted_password is not null and encrypted_password <> '' as has_password
