@@ -581,7 +581,7 @@ export function RoleDashboardPage() {
             </div>
             <div className="max-h-[28rem] overflow-y-auto">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <thead className="sticky top-0 bg-accent-600 text-xs font-semibold uppercase tracking-wide text-white">
                   <tr>
                     <th className="px-4 py-2">Code</th>
                     <th className="px-4 py-2">Name</th>
@@ -714,7 +714,7 @@ export function RoleDashboardPage() {
               Every punch
             </h3>
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="bg-accent-600 text-xs font-semibold uppercase tracking-wide text-white">
                 <tr>
                   <th className="px-4 py-2">Date</th>
                   <th className="px-4 py-2">Time</th>
