@@ -383,6 +383,18 @@ async function verify(db) {
     `update public.import_batches set status = 'COMPLETED', completed_at = now()
      where source_filename = 'rls-probe.xlsx' and started_by = '${uid}'`,
   ])
+  // The avatar bucket: a user writes only the folder named after their own id.
+  await as('authenticated', claims, 'user uploads own avatar',
+    `insert into storage.objects (bucket_id, name) values ('avatars', '${uid}/avatar.png')`)
+  await as('authenticated', claims, "user uploads into someone else's folder",
+    `insert into storage.objects (bucket_id, name)
+     values ('avatars', '00000000-0000-0000-0000-000000000000/avatar.png')`)
+  await as('authenticated', claims, 'user sets own avatar url',
+    `select public.set_my_avatar(
+       'https://ref.supabase.co/storage/v1/object/public/avatars/${uid}/avatar.png')`)
+  await as('authenticated', claims, 'user points avatar at another server',
+    `select public.set_my_avatar('https://example.test/evil.png')`)
+
   await as('authenticated', claims, 'admin files a batch as someone else',
     `insert into public.import_batches (schema_version, started_by)
      values ('probe', '00000000-0000-0000-0000-000000000000') returning id`)

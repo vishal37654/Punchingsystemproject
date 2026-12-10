@@ -14,12 +14,13 @@
  * control.
  */
 
-import { LogOut, Menu, Moon, Sun, X } from 'lucide-react'
+import { Menu, Moon, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { Logo } from '@/components/Logo'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { AccountMenu } from './AccountMenu'
 import { setTheme, useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS, type NavItem } from './navigation'
@@ -99,7 +100,7 @@ function Brand({ compact }: { compact?: boolean }) {
 }
 
 export function AppShell() {
-  const { permissions, profile, signOut } = useAuth()
+  const { permissions } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const visible = NAV_ITEMS.filter((item) => permissions.has(item.permission))
@@ -118,47 +119,29 @@ export function AppShell() {
           </p>
           <NavItems items={visible} />
         </nav>
-        <div className="shrink-0 space-y-2 border-t border-slate-200 p-3">
+        <div className="shrink-0 border-t border-slate-200 p-3">
           <ThemeToggle className="w-full text-slate-600 hover:bg-accent-50 hover:text-accent-700" />
-          <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-2">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-600 text-xs font-bold text-white">
-              {(profile?.display_name ?? '?').slice(0, 1).toUpperCase()}
-            </span>
-            <p className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">
-              {profile?.display_name ?? 'Signed in'}
-            </p>
-            <button
-              type="button"
-              onClick={signOut}
-              title="Sign out"
-              aria-label="Sign out"
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-rose-600"
-            >
-              <LogOut className="size-4" aria-hidden />
-            </button>
-          </div>
         </div>
       </aside>
 
       <div className="flex min-h-dvh flex-col">
-        {/* Mobile top bar */}
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+        {/* One top bar on every width. The account menu is the only way out,
+            so it must never be somewhere a long page can push off screen. */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-shell/90 px-4 py-2.5 backdrop-blur lg:px-8">
           <button
             type="button"
             aria-label="Open navigation"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
           >
             <Menu className="size-5" aria-hidden />
           </button>
-          <Brand compact />
-          <div className="flex items-center gap-1">
-            <ThemeToggle className="text-slate-600 [&_span]:hidden" />
-            <button type="button" onClick={signOut} className="text-xs text-slate-500">
-              Sign out
-            </button>
-          </div>
+          <span className="lg:hidden">
+            <Brand compact />
+          </span>
+          <span className="ml-auto" />
+          <AccountMenu />
         </header>
 
         {drawerOpen && (

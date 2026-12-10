@@ -26,4 +26,6 @@ export type Profile = {
   id: string
   display_name: string | null
   is_active: boolean
+  /** Public URL in the avatars bucket, or null. Written only by set_my_avatar. */
+  avatar_url: string | null
 }

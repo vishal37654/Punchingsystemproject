@@ -12,6 +12,8 @@ type AuthState = {
   disabled: boolean
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /** Re-reads the profile row, after the avatar changes. */
+  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -52,7 +54,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Both reads are RLS-protected: a user can only ever see their own row.
     Promise.all([
-      supabase.from('profiles').select('id, display_name, is_active').eq('id', session.user.id).maybeSingle(),
+      supabase
+        .from('profiles')
+        .select('id, display_name, is_active, avatar_url')
+        .eq('id', session.user.id)
+        .maybeSingle(),
       supabase.rpc('get_my_permissions'),
     ])
       .then(([profileResult, permissionResult]) => {
@@ -79,12 +85,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut()
   }, [])
 
+  const refreshProfile = useCallback(async () => {
+    if (!session) return
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, display_name, is_active, avatar_url')
+      .eq('id', session.user.id)
+      .maybeSingle()
+    setProfile((data as Profile | null) ?? null)
+  }, [session])
+
   // A missing profile row is treated as disabled: fail closed, never open.
   const disabled = Boolean(session) && !loading && profile?.is_active !== true
 
   const value = useMemo<AuthState>(
-    () => ({ session, profile, permissions, loading, disabled, signIn, signOut }),
-    [session, profile, permissions, loading, disabled, signIn, signOut],
+    () => ({ session, profile, permissions, loading, disabled, signIn, signOut, refreshProfile }),
+    [session, profile, permissions, loading, disabled, signIn, signOut, refreshProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
