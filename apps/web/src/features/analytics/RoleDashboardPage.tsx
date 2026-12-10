@@ -11,7 +11,15 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronRight, Table2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarRange,
+  ChevronRight,
+  Clock3,
+  Table2,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   Bar,
@@ -82,12 +90,31 @@ function roleLabel(role: Pick<Role, 'source_sheet' | 'category'>) {
 const roleKey = (role: Pick<Role, 'source_sheet' | 'category'>) =>
   `${role.source_sheet}|${role.category ?? ''}`
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+function Tile({
+  label,
+  value,
+  note,
+  icon: Icon,
+}: {
+  label: string
+  value: string
+  note?: string
+  icon?: LucideIcon
+}) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-3xl font-semibold text-slate-900">{value}</p>
-      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+    <div className="card flex items-start justify-between gap-3 p-5">
+      <div>
+        <p className="text-3xl font-bold text-slate-900">{value}</p>
+        <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          {label}
+        </p>
+        {note && <p className="mt-1 text-xs text-slate-400">{note}</p>}
+      </div>
+      {Icon && (
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-600">
+          <Icon className="size-5" aria-hidden />
+        </span>
+      )}
     </div>
   )
 }
@@ -104,7 +131,7 @@ function ChartCard({
   empty?: string
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="card p-4">
       <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
       <p className="mb-3 text-xs text-slate-500">{subtitle}</p>
       {empty ? (
@@ -274,44 +301,43 @@ export function RoleDashboardPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Role dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Role dashboard</h1>
           <p className="text-sm text-slate-500">
             {role ? roleLabel(role) : 'All roles'} · {formatCivilRange(range.from, range.to)}
             {timeActive && ` · ${to12Hour(timeWindow.from)}–${to12Hour(timeWindow.to)}`}
             {person && ` · ${person.employee_name ?? person.identifier}`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowTables((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-        >
-          <Table2 className="h-4 w-4" />
-          {showTables ? 'Hide numbers' : 'Show numbers'}
-        </button>
-      </header>
-
-      {/* One filter row for the whole page: no chart carries its own controls. */}
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white p-4">
-        <DateRangePicker
-          value={range}
-          onChange={(next) => { setRange(next); setPerson(null) }}
-          time={timeWindow}
-          onTimeChange={(next) => { setTimeWindow(next); setPerson(null) }}
-        />
-        {role && (
+        {/* One scope control for the page: no chart carries its own. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {role && (
+            <button
+              type="button"
+              onClick={() => { setRole(null); setPerson(null); setMemberSearch('') }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm text-slate-600 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)] hover:text-slate-900"
+            >
+              <ArrowLeft className="size-4" />
+              All roles
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => { setRole(null); setPerson(null); setMemberSearch('') }}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            onClick={() => setShowTables((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm text-slate-600 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)] hover:text-slate-900"
           >
-            <ArrowLeft className="h-4 w-4" />
-            All roles
+            <Table2 className="size-4" />
+            {showTables ? 'Hide numbers' : 'Show numbers'}
           </button>
-        )}
-      </div>
+          <DateRangePicker
+            value={range}
+            onChange={(next) => { setRange(next); setPerson(null) }}
+            time={timeWindow}
+            onTimeChange={(next) => { setTimeWindow(next); setPerson(null) }}
+          />
+        </div>
+      </header>
 
       {roles.error && (
         <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">
@@ -331,7 +357,7 @@ export function RoleDashboardPage() {
               key={roleKey(r)}
               type="button"
               onClick={() => setRole(r)}
-              className="group rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+              className="group card p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgb(15_23_42/0.3)]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -361,16 +387,19 @@ export function RoleDashboardPage() {
               label="Punch rows"
               value={formatCount(Number(role.punches))}
               note="Not a meal count"
+              icon={Table2}
             />
             <Tile
               label="People"
               value={formatCount(Number(role.people))}
               note="Distinct employee codes"
+              icon={Users}
             />
             <Tile
               label="Busiest hour"
               value={busiestHour && busiestHour.punches > 0 ? `${busiestHour.label}:00` : '—'}
               note={busiestHour ? `${formatCount(busiestHour.punches)} punches` : undefined}
+              icon={Clock3}
             />
             <Tile
               label="Punches per person"
@@ -380,6 +409,7 @@ export function RoleDashboardPage() {
                   : '—'
               }
               note="Over the whole range"
+              icon={CalendarRange}
             />
           </section>
 
@@ -463,7 +493,7 @@ export function RoleDashboardPage() {
             </ChartCard>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">People in this role</h3>
@@ -609,7 +639,7 @@ export function RoleDashboardPage() {
             </ResponsiveContainer>
           </ChartCard>
 
-          <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="card">
             <h3 className="border-b border-slate-200 p-4 text-sm font-semibold text-slate-900">
               Every punch
             </h3>

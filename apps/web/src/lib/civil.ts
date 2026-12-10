@@ -56,6 +56,13 @@ export function formatCivilRange(from: string, to: string): string {
   return `${head} – ${CIVIL_FORMAT.format(end)}`
 }
 
+/** `2026-12-10` -> `10/12/2026`. Day first, as the rest of the product writes
+ *  dates; the slashes are display only and never parsed back. */
+export function formatCivilDMY(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value
+}
+
 /** The locale's first day of the week as react-day-picker counts it, 0 = Sunday.
  *  `Intl` counts 1 = Monday to 7 = Sunday. India starts on Monday, and so does
  *  the fallback, rather than assuming the American week. */

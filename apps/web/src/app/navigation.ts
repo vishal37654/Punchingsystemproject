@@ -1,3 +1,11 @@
+import {
+  LayoutDashboard,
+  ListFilter,
+  Upload,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
+
 import type { Permission } from '@/types/permissions'
 
 export type NavItem = {
@@ -6,6 +14,8 @@ export type NavItem = {
   permission: Permission
   /** Shown in the mobile bottom bar. Keep this list short. */
   primary?: boolean
+  /** Sidebar glyph. Only the built pages carry one; the rest never render. */
+  icon?: LucideIcon
   /** False while the page is still a placeholder. Such items are kept here so
    *  the spec's menu stays documented and re-enabling one is a single flag, but
    *  they are hidden: a menu full of "coming in Milestone 4" cards makes the
@@ -17,16 +27,16 @@ export type NavItem = {
 /** The full menu from PRD 9.1, in spec order. Visibility is permission-driven;
  *  RLS remains the enforcement layer. */
 export const ALL_NAV_ITEMS: NavItem[] = [
-  { path: '/', label: 'Overview', permission: 'dashboard.view', primary: true, built: true },
+  { path: '/', label: 'Overview', permission: 'dashboard.view', primary: true, built: true, icon: LayoutDashboard },
   { path: '/analytics/daily', label: 'Daily Analytics', permission: 'analytics.view' },
   { path: '/analytics/departments', label: 'Department Analytics', permission: 'analytics.view' },
   { path: '/analytics/contractors', label: 'Contractor Analytics', permission: 'analytics.view' },
   { path: '/analytics/canteens', label: 'Canteen Analytics', permission: 'analytics.view' },
-  { path: '/analytics/employees', label: 'Role Dashboard', permission: 'analytics.view', primary: true, built: true },
-  { path: '/punches', label: 'Punch Explorer', permission: 'punch.view', primary: true, built: true },
+  { path: '/analytics/employees', label: 'Role Dashboard', permission: 'analytics.view', primary: true, built: true, icon: Users },
+  { path: '/punches', label: 'Punch Explorer', permission: 'punch.view', primary: true, built: true, icon: ListFilter },
   { path: '/duplicates', label: 'Duplicate Review', permission: 'duplicates.review' },
   { path: '/reports', label: 'Custom Reports', permission: 'reports.view' },
-  { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.view', primary: true, built: true },
+  { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.view', primary: true, built: true, icon: Upload },
   { path: '/imports', label: 'Import History', permission: 'imports.view' },
   { path: '/automation', label: 'Email Automation', permission: 'automation.manage' },
   { path: '/mappings/employees', label: 'Employee Mapping', permission: 'mappings.manage' },

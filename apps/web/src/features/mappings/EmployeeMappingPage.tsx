@@ -221,7 +221,7 @@ export function EmployeeMappingPage() {
         </p>
       </header>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="card flex flex-wrap items-end gap-3 p-4">
         <label className="text-sm">
           <span className="block font-medium text-slate-700">Source worksheet</span>
           <select
@@ -274,7 +274,7 @@ export function EmployeeMappingPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>

@@ -197,7 +197,7 @@ export function UploadPage() {
         </p>
       </header>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="card p-4">
         <label className="block text-sm font-medium text-slate-700" htmlFor="workbook">
           Excel workbook (.xlsx)
         </label>
@@ -253,7 +253,7 @@ export function UploadPage() {
       )}
 
       {preview && (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="card space-y-4 p-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">{preview.fileName}</h2>
             <p className="font-mono text-xs text-slate-500">sha256 {preview.fileSha256.slice(0, 16)}…</p>

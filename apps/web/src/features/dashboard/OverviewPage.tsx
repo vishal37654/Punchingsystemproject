@@ -24,7 +24,7 @@ const SOURCES = [
 
 function Kpi({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="card p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
       {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
@@ -62,7 +62,7 @@ export function OverviewPage() {
         </p>
       </header>
 
-      <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+      <form className="card flex flex-wrap items-end gap-3 p-4">
         <div>
           <label htmlFor="from" className="block text-xs font-medium text-slate-700">
             From

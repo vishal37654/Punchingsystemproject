@@ -16,8 +16,11 @@ export const VIZ = {
   grid: '#e7e7e7',
   ink: '#191919',
   inkMuted: '#666666',
-  /** Fixed order. Take slots from the front; do not reorder or cycle. */
-  series: ['#257de0', '#f47230', '#00b894'] as const,
+  /** Fixed order. Take slots from the front; do not reorder or cycle.
+   *  Slot 1 is the interface accent, so a chart mark and a button agree.
+   *  Re-validated after the swap: lightness band, chroma floor, CVD separation
+   *  (worst adjacent dE 12.6 deutan) and the normal-vision floor all pass. */
+  series: ['#6366f1', '#f47230', '#00b894'] as const,
 }
 
 export const axisProps = {

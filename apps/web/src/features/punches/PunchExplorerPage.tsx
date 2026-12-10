@@ -94,7 +94,7 @@ export function PunchExplorerPage() {
         </p>
       </header>
 
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">
           <span className="block font-medium text-slate-700">From</span>
           <input
@@ -143,7 +143,7 @@ export function PunchExplorerPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
