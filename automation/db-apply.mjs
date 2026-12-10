@@ -513,6 +513,79 @@ async function smoke(db) {
   }
 }
 
+/**
+ * What the punch data actually looks like, read from the imported rows rather
+ * than assumed: how many punches a person gets in a day, when they happen, and
+ * whether any source column could be carrying an in/out marker.
+ */
+async function profile(db) {
+  const show = async (title, sql) => {
+    const r = await db.query(sql)
+    console.log(`\n${title}`)
+    for (const row of r.rows) console.log('  ' + Object.values(row).map(String).join('  '))
+    if (r.rowCount === 0) console.log('  (none)')
+  }
+
+  await show('punches per employee-day', `
+    select source_sheet, punches_in_day, count(*)::int as employee_days
+    from (
+      select source_sheet, source_employee_identifier, punch_date,
+             count(*)::int as punches_in_day
+      from punch_events
+      group by 1, 2, 3
+    ) per_day
+    group by 1, 2 order by 1, 2`)
+
+  await show('punches by hour', `
+    select source_sheet, to_char(punch_time, 'HH24') as hour, count(*)::int as punches
+    from punch_events where punch_time is not null
+    group by 1, 2 order by 1, 2`)
+
+  // Any column that encodes IN/OUT would have a small set of repeated values.
+  await show('CONTRACT: distinct values per candidate column', `
+    select 'category' as column_name, count(distinct category)::int as distinct_values from contract_punch_raw
+    union all select 'door', count(distinct door)::int from contract_punch_raw
+    union all select 'contractor', count(distinct contractor)::int from contract_punch_raw`)
+
+  await show('EXECUTIVE: distinct values per candidate column', `
+    select 'punch_type_code' as column_name,
+           count(punch_type_code)::int as non_null,
+           count(distinct punch_type_code)::int as distinct_values from executive_punch_raw
+    union all select 'punch_type_description', count(punch_type_description)::int,
+           count(distinct punch_type_description)::int from executive_punch_raw
+    union all select 'process_status', count(process_status)::int,
+           count(distinct process_status)::int from executive_punch_raw
+    union all select 'version', count(version)::int,
+           count(distinct version)::int from executive_punch_raw`)
+
+  await show('CONTRACT door values', `
+    select door, count(*)::int as punches from contract_punch_raw group by 1 order by 2 desc`)
+
+  await show('EXECUTIVE punch_type_description values', `
+    select coalesce(punch_type_description, '(null)') as value, count(*)::int
+    from executive_punch_raw group by 1 order by 2 desc limit 10`)
+
+  // An in/out pair would show as two punches close together. Meals would be
+  // hours apart.
+  await show('gap between consecutive punches, same person same day', `
+    select source_sheet, bucket, count(*)::int as pairs from (
+      select source_sheet,
+        case
+          when gap <  interval '5 minutes'  then 'a. under 5 min'
+          when gap <  interval '30 minutes' then 'b. 5-30 min'
+          when gap <  interval '2 hours'    then 'c. 30 min - 2 h'
+          else                                   'd. over 2 h'
+        end as bucket
+      from (
+        select source_sheet,
+               punch_time - lag(punch_time) over (
+                 partition by source_sheet, source_employee_identifier, punch_date
+                 order by punch_time) as gap
+        from punch_events where punch_time is not null
+      ) gaps where gap is not null
+    ) bucketed group by 1, 2 order by 1, 2`)
+}
+
 async function main() {
   const args = process.argv.slice(2)
   const db = client()
@@ -529,6 +602,11 @@ async function main() {
 
     if (args.includes('--verify')) {
       await verify(db)
+      return
+    }
+
+    if (args.includes('--profile')) {
+      await profile(db)
       return
     }
 
