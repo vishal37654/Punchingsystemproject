@@ -52,6 +52,22 @@ describe('buildImportPayload', () => {
     assert.throws(() => B.buildImportPayload(workbook(), { gmailMessageId: 'm' }, sha256), /attachmentId/)
   })
 
+  it('accepts a manual upload with no email to key on', () => {
+    const payload = B.buildImportPayload(
+      workbook(),
+      { source: 'MANUAL', attachmentName: 'CANTEEN.xlsx', fileSha256: 'a'.repeat(64) },
+      sha256,
+    )
+    assert.equal(payload.email_import, null)
+    assert.equal(payload.import_batch.source_filename, 'CANTEEN.xlsx')
+    assert.equal(payload.import_batch.file_sha256, 'a'.repeat(64))
+    assert.equal(payload.contract_rows.length, 1)
+  })
+
+  it('still requires the idempotency keys when the source is not manual', () => {
+    assert.throws(() => B.buildImportPayload(workbook(), { source: 'GMAIL' }, sha256), /gmailMessageId/)
+  })
+
   it('requires a hash function', () => {
     assert.throws(() => B.buildImportPayload(workbook(), CONTEXT, null), /hashFn is required/)
   })

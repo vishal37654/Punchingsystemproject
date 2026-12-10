@@ -38,6 +38,19 @@ export const router = createBrowserRouter([
             element: <RequirePermission permission="dashboard.view" />,
             children: [{ index: true, element: <OverviewPage /> }],
           },
+          {
+            // imports.view gates the page; the Import button additionally needs
+            // imports.retry, and RLS refuses the writes without it either way.
+            element: <RequirePermission permission="imports.view" />,
+            // Loaded on demand: the page pulls in an XLSX parser roughly the
+            // size of the rest of the app, and most sessions never upload.
+            children: [
+              {
+                path: 'imports/upload',
+                lazy: async () => ({ Component: (await import('@/features/imports/UploadPage')).UploadPage }),
+              },
+            ],
+          },
           ...pending.map((route) => ({
             element: <RequirePermission permission={route.permission} />,
             children: [

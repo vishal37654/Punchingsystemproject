@@ -25,7 +25,23 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 process.loadEnvFile(path.join(ROOT, '.env'))
 
-const MIGRATIONS = [
+/** Everything in supabase/migrations, in filename order, then the seed. */
+function migrationFiles() {
+  const dir = path.join(ROOT, 'supabase/migrations')
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+  return [...files.map((f) => `supabase/migrations/${f}`), 'supabase/seed.sql']
+}
+
+/**
+ * Applied-migration ledger, so re-running this script is safe once some files
+ * are already in. It lives in the private `app` schema, which PostgREST does
+ * not expose.
+ *
+ * The first five migrations and the seed went in before this ledger existed,
+ * so creating it records them as applied. Without that, a second run would try
+ * to create tables that are already there and roll everything back.
+ */
+const PRE_LEDGER = [
   'supabase/migrations/0001_core_schema.sql',
   'supabase/migrations/0002_ingestion.sql',
   'supabase/migrations/0003_punch_data.sql',
@@ -33,6 +49,32 @@ const MIGRATIONS = [
   'supabase/migrations/0005_dashboard_rpc.sql',
   'supabase/seed.sql',
 ]
+
+async function appliedSet(db) {
+  const fresh = await db.query(`
+    create schema if not exists app;
+    create table if not exists app.schema_migrations (
+      filename   text primary key,
+      applied_at timestamptz not null default now()
+    );
+    select count(*)::int as n from app.schema_migrations
+  `)
+  const count = fresh[fresh.length - 1].rows[0].n
+
+  if (count === 0) {
+    const already = await db.query(`select to_regclass('public.profiles') is not null as built`)
+    if (already.rows[0].built) {
+      await db.query(
+        `insert into app.schema_migrations (filename) select unnest($1::text[]) on conflict do nothing`,
+        [PRE_LEDGER],
+      )
+      console.log(`ledger created; recorded ${PRE_LEDGER.length} files already applied`)
+    }
+  }
+
+  const rows = await db.query('select filename from app.schema_migrations')
+  return new Set(rows.rows.map((r) => r.filename))
+}
 
 function requireEnv(name) {
   const value = process.env[name]
@@ -129,8 +171,20 @@ async function report(db) {
     console.log(`seed: ${c.roles} roles, ${c.permissions} permissions, ${c.role_permissions} grants, ${c.profiles} profiles`)
   }
 
-  const users = await db.query('select count(*)::int as n from auth.users')
-  console.log(`auth users: ${users.rows[0].n}`)
+  const users = await db.query(`
+    select email, created_at, email_confirmed_at, banned_until, deleted_at,
+           last_sign_in_at, encrypted_password is not null and encrypted_password <> '' as has_password
+    from auth.users order by created_at
+  `)
+  console.log(`auth users: ${users.rowCount}`)
+  for (const u of users.rows) {
+    console.log(`  ${u.email}`)
+    console.log(`    password set:  ${u.has_password}`)
+    console.log(`    confirmed:     ${u.email_confirmed_at ? u.email_confirmed_at.toISOString() : 'NO - sign-in will be refused'}`)
+    console.log(`    last sign-in:  ${u.last_sign_in_at ? u.last_sign_in_at.toISOString() : 'never'}`)
+    if (u.banned_until) console.log(`    banned until:  ${u.banned_until.toISOString()}`)
+    if (u.deleted_at) console.log(`    deleted at:    ${u.deleted_at.toISOString()}`)
+  }
 }
 
 async function grantAdmin(db, userId, displayName) {
@@ -192,12 +246,18 @@ async function verify(db) {
   const uid = user.rows[0].id
 
   const results = []
+  // `sql` may be several statements. They run one at a time, because a
+  // data-modifying CTE cannot see its own rows from a subquery in the same
+  // statement, and the raw-row policies read back the batch. Reported on the
+  // last statement, so setup for a probe goes first.
   const as = async (role, claims, label, sql) => {
+    const statements = Array.isArray(sql) ? sql : [sql]
     await db.query('begin')
     try {
       await db.query(`set local role ${role}`)
       if (claims) await db.query(`select set_config('request.jwt.claims', $1, true)`, [claims])
-      const r = await db.query(sql)
+      let r
+      for (const statement of statements) r = await db.query(statement)
       results.push({ label, outcome: 'allowed', rows: r.rowCount })
     } catch (error) {
       results.push({ label, outcome: 'denied', detail: `${error.code} ${error.message}` })
@@ -219,8 +279,34 @@ async function verify(db) {
   await as('authenticated', claims, 'admin calls get_my_permissions', 'select * from public.get_my_permissions()')
   await as('authenticated', claims, 'admin calls get_dashboard_summary',
     `select * from public.get_dashboard_summary('2026-12-01', '2026-12-31', null)`)
-  await as('authenticated', claims, 'admin inserts contract_punch_raw',
-    `insert into public.contract_punch_raw (employee_code) values ('RLS-PROBE') returning id`)
+  // Manual upload, end to end: batch, then a raw row against it. Both must
+  // pass as the admin and fail for anyone without imports.retry.
+  const openBatch = `
+    insert into public.import_batches (schema_version, status, started_by, source_filename)
+    values ('probe', 'IMPORTING', '${uid}', 'rls-probe.xlsx')`
+  const addRawRow = `
+    insert into public.contract_punch_raw
+      (import_batch_id, source_row_number, employee_code, swipe_date, source_record_hash)
+    select id, 1, 'RLS-PROBE', date '2026-12-10', repeat('0', 64) from public.import_batches
+    where source_filename = 'rls-probe.xlsx' and started_by = '${uid}'`
+
+  await as('authenticated', claims, 'admin runs a manual upload', [openBatch, addRawRow])
+  await as('authenticated', claims, 'admin completes own batch', [
+    openBatch,
+    `update public.import_batches set status = 'COMPLETED', completed_at = now()
+     where source_filename = 'rls-probe.xlsx' and started_by = '${uid}'`,
+  ])
+  await as('authenticated', claims, 'admin files a batch as someone else',
+    `insert into public.import_batches (schema_version, started_by)
+     values ('probe', '00000000-0000-0000-0000-000000000000') returning id`)
+  // The row has to exist for a delete probe to mean anything: with RLS on and
+  // no delete policy, a delete over an empty table reports success for zero
+  // rows, which looks identical to being allowed.
+  await as('authenticated', claims, 'admin deletes a punch row', [
+    openBatch,
+    addRawRow,
+    `delete from public.contract_punch_raw where employee_code = 'RLS-PROBE'`,
+  ])
 
   const unknown = JSON.stringify({ sub: '00000000-0000-0000-0000-000000000000', role: 'authenticated' })
   await as('authenticated', unknown, 'stranger reads punch_events', 'select * from public.punch_events')
@@ -235,13 +321,21 @@ async function verify(db) {
 
   const expectDenied = results.filter((r) => r.label.startsWith('anon') || r.label.startsWith('stranger'))
   const leaks = expectDenied.filter((r) => r.outcome === 'allowed' && r.rows > 0)
-  const expectAllowed = results.filter((r) => r.label.startsWith('admin'))
+  // Two admin probes are meant to fail: RLS is not supposed to let even an
+  // administrator misattribute a batch or delete punch rows from the browser.
+  const MUST_DENY = ['admin files a batch as someone else', 'admin deletes a punch row']
+  const expectAllowed = results.filter((r) => r.label.startsWith('admin') && !MUST_DENY.includes(r.label))
   const blocked = expectAllowed.filter((r) => r.outcome === 'denied')
+  // A delete that matches zero rows is RLS working, not permission granted.
+  const overreach = results.filter(
+    (r) => MUST_DENY.includes(r.label) && r.outcome === 'allowed' && r.rows > 0,
+  )
+  if (overreach.length > 0) console.log(`  !! not refused: ${overreach.map((o) => o.label).join(', ')}`)
 
   console.log('')
   if (leaks.length > 0) console.log(`  !! ${leaks.length} leak(s): ${leaks.map((l) => l.label).join(', ')}`)
   if (blocked.length > 0) console.log(`  !! admin blocked on: ${blocked.map((b) => b.label).join(', ')}`)
-  if (leaks.length === 0 && blocked.length === 0) console.log('  RLS behaves: anon and strangers see nothing, admin sees everything.')
+  if (leaks.length === 0 && blocked.length === 0 && overreach.length === 0) console.log('  RLS behaves: anon and strangers see nothing, admin sees everything.')
 }
 
 async function main() {
@@ -272,15 +366,25 @@ async function main() {
       return
     }
 
-    console.log('\nApplying migrations in one transaction.')
+    const done = await appliedSet(db)
+    const pending = migrationFiles().filter((f) => !done.has(f))
+
+    if (pending.length === 0) {
+      console.log('\nNothing to apply; every migration is already recorded.')
+      await report(db)
+      return
+    }
+
+    console.log(`\nApplying ${pending.length} file(s) in one transaction.`)
     await db.query('begin')
 
     let applied = 0
     try {
-      for (const file of MIGRATIONS) {
+      for (const file of pending) {
         const sql = fs.readFileSync(path.join(ROOT, file), 'utf8')
         try {
           await db.query(sql)
+          await db.query('insert into app.schema_migrations (filename) values ($1)', [file])
         } catch (error) {
           console.error(describeError(error, sql, file))
           throw error

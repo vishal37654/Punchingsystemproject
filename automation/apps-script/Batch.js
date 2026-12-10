@@ -91,11 +91,19 @@ function hasColumn(columns, name) {
  * gmailMessageId and attachmentId are what make a repeat run a no-op: the
  * email_imports unique constraint rejects the second attempt.
  *
+ * `context.source === 'MANUAL'` covers a workbook a person uploaded in the
+ * browser. There is no email to key on, so email_import comes back null and
+ * the returned batch is the only bookkeeping; import_batches.email_import_id
+ * is nullable precisely for this. Idempotency then rests on file_sha256, which
+ * is deliberately not unique, so a repeat upload is a decision for a human
+ * rather than a constraint violation (PRD 10.2).
+ *
  * Throws if the row counts do not reconcile. A batch whose numbers do not add
  * up must not be written: a silently wrong total is worse than a failed import.
  */
 function buildImportPayload(parsedWorkbook, context, hashFn) {
-  if (!context || !context.gmailMessageId || !context.attachmentId) {
+  var isManual = Boolean(context) && context.source === 'MANUAL';
+  if (!context || (!isManual && (!context.gmailMessageId || !context.attachmentId))) {
     throw new Error('context.gmailMessageId and context.attachmentId are required for idempotency');
   }
   if (typeof hashFn !== 'function') throw new Error('hashFn is required');
@@ -114,7 +122,7 @@ function buildImportPayload(parsedWorkbook, context, hashFn) {
   collectErrors(errors, executive, 'EXECUTIVE');
 
   return {
-    email_import: {
+    email_import: isManual ? null : {
       gmail_message_id: context.gmailMessageId,
       attachment_id: context.attachmentId,
       attachment_name: forTransport(context.attachmentName),
