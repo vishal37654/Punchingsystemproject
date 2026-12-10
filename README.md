@@ -1,7 +1,4 @@
-# Canteen Analytics
-
-The Canteen Punching Management System of `docs/PRD.md`. "Canteen Analytics" is
-what the app calls itself on screen; the PRD title stays the formal one.
+# Canteen Punching Management System
 
 Reads the daily canteen punching email, imports its Excel attachment, and
 presents the punch data as analytics in a responsive web app that installs as a

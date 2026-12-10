@@ -1,7 +1,6 @@
 # Daily Gmail ingestion (Apps Script)
 
-Scheduled ingestion runtime for Canteen Analytics (the Canteen Punching
-Management System of `docs/PRD.md`). Runs as
+Scheduled ingestion runtime for the Canteen Punching Management System. Runs as
 a standalone Apps Script project owned by the designated mailbox account, on a
 daily time-driven trigger, timezone `Asia/Kolkata`.
 

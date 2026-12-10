@@ -78,7 +78,7 @@ const NAV_BUTTON =
   'grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20'
 
 function Wordmark() {
-  return <span className="text-base font-extrabold tracking-tight text-accent-600">Canteen Analytics</span>
+  return <span className="text-base font-extrabold tracking-tight text-accent-600">CANTEEN</span>
 }
 
 /** The plate is an explicit white, not the bg-white utility: that one is

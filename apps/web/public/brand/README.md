@@ -17,3 +17,10 @@ The mark belongs to whoever owns it. Use it here only with that owner's
 permission - normal for a system built for them, not something to assume.
 
 Nothing in this folder is committed except this file; see .gitignore.
+
+## Sign-in photograph (optional)
+
+Drop a wide photograph here as **`login.jpg`** and it appears behind the blue
+panel on the sign-in screen, under a gradient. With no file the panel is the
+gradient alone - a finished design, not a gap. Use a photograph the owner has
+supplied or licensed; never one lifted from a web page.
