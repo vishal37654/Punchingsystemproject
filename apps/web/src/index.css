@@ -3,10 +3,9 @@
 /**
  * The surface system.
  *
- * Soft light shell, white cards that lift off it, one indigo accent and one
- * flame accent for the thing you are on. Depth comes from a wide, low-opacity
- * shadow rather than a border: borders at this density make a dashboard look
- * like a spreadsheet.
+ * Soft light shell, white cards that lift off it, one accent blue for the
+ * thing you are on. Depth comes from a wide, low-opacity shadow rather than a
+ * border: borders at this density make a dashboard look like a spreadsheet.
  *
  * The chart series colour is NOT defined here. It lives in lib/viz.ts and is
  * validated for colour-blind separation; a surface token and a data colour
@@ -19,28 +18,26 @@
   --color-shell: #eef1f7;
   --color-shell-deep: #e6eaf3;
 
-  /* Sidebar */
+  /* Deep ink, for surfaces that stay dark in both themes - the table header. */
   --color-navy-900: #0d1424;
-  --color-navy-800: #141d31;
+  --color-navy-800: #0a3a7d;
   --color-navy-700: #1d2840;
 
-  /* Accent: interface chrome. */
-  --color-accent-50: #eef0ff;
-  --color-accent-100: #e0e3ff;
-  --color-accent-500: #6366f1;
-  --color-accent-600: #4f46e5;
-  --color-accent-700: #4338ca;
-
-  /* The current thing: one flame, used for nothing else. */
-  --color-flame-500: #f97316;
-  --color-flame-600: #ea580c;
+  /* Accent: interface chrome. The blue is read off the customer's own site,
+     not an official brand token - if they publish one, replace these five
+     values and nothing else changes. */
+  --color-accent-50: #e8f0fc;
+  --color-accent-100: #cfe0f9;
+  --color-accent-500: #0b5fd4;
+  --color-accent-600: #0a52ba;
+  --color-accent-700: #08439a;
 
   /* Kept so existing brand-* classes still resolve; mapped onto the accent. */
-  --color-brand-50: #eef0ff;
-  --color-brand-100: #e0e3ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
+  --color-brand-50: #e8f0fc;
+  --color-brand-100: #cfe0f9;
+  --color-brand-500: #0b5fd4;
+  --color-brand-600: #0a52ba;
+  --color-brand-700: #08439a;
 }
 
 /** A raised white panel. Two shadows: a tight one for the edge, a wide soft one
@@ -147,14 +144,15 @@ body {
 .dark .hover\:text-slate-900:hover { color: #f1f5f9; }
 
 /* Accent tints need more ink behind them on a dark card. */
-.dark .bg-accent-50 { background-color: #232a56; }
-.dark .text-accent-700 { color: #a5b0ff; }
-.dark .hover\:bg-accent-50:hover { background-color: #1e254a; }
+.dark .bg-accent-50 { background-color: #12233f; }
+.dark .text-accent-700 { color: #8ab4f8; }
+.dark .text-accent-500 { color: #5b9af5; }
+.dark .hover\:bg-accent-50:hover { background-color: #15294a; }
 
 /* The calendar draws from its own variables, so it is themed by name. */
 .dark .rdp-root {
-  --rdp-accent-color: #818cf8;
-  --rdp-accent-background-color: #232a56;
+  --rdp-accent-color: #5b9af5;
+  --rdp-accent-background-color: #12233f;
   color: #e2e8f0;
 }
 .dark .rdp-day:not(.rdp-selected) .rdp-day_button:hover { background-color: #1d2742; }

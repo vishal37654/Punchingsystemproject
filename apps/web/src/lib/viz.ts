@@ -23,7 +23,7 @@ export const LIGHT_VIZ = {
    *  Slot 1 is the interface accent, so a chart mark and a button agree.
    *  Re-validated after the swap: lightness band, chroma floor, CVD separation
    *  (worst adjacent dE 12.6 deutan) and the normal-vision floor all pass. */
-  series: ['#6366f1', '#f47230', '#00b894'],
+  series: ['#0b5fd4', '#f47230', '#00b894'],
 }
 
 /** Dark is a SELECTED theme, never an inversion of the light one.
@@ -39,7 +39,7 @@ export const DARK_VIZ: typeof LIGHT_VIZ = {
   grid: '#2a3a5e',
   ink: '#e2e8f0',
   inkMuted: '#94a3b8',
-  series: ['#7c86ef', '#e8792a', '#12a98f'],
+  series: ['#5b9af5', '#e8792a', '#12a98f'],
 }
 
 export type VizTokens = typeof LIGHT_VIZ

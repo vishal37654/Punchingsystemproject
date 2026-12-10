@@ -1,10 +1,13 @@
 /**
- * The shell: dark rail, light workspace.
+ * The shell: white rail, soft workspace.
  *
- * The sidebar is the only dark surface in the app, which is what lets a single
- * flame-coloured pill say "you are here" without competing with anything. The
- * workspace is a soft slate wash so white cards read as lifted; nothing in the
- * content area draws a hard border.
+ * The rail carries the customer's logo at the top left, on white, the way their
+ * own site presents it - artwork is never asked to sit on a colour it was not
+ * drawn for. The current page is a solid accent pill, everything else is quiet,
+ * so one blue says "you are here" without competing with anything.
+ *
+ * The workspace is a soft slate wash so white cards read as lifted; nothing in
+ * the content area draws a hard border.
  *
  * Menu visibility is cosmetic. Every item is filtered by a permission, but the
  * database enforces access through RLS - hiding a link is a courtesy, not a
@@ -25,8 +28,8 @@ function navClass({ isActive }: { isActive: boolean }) {
   return cn(
     'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition',
     isActive
-      ? 'bg-flame-500 font-semibold text-white shadow-[0_6px_16px_-6px_rgb(249_115_22/0.8)]'
-      : 'text-slate-300 hover:bg-navy-700 hover:text-white',
+      ? 'bg-accent-600 font-semibold text-white shadow-[0_6px_16px_-6px_rgb(11_95_212/0.7)]'
+      : 'text-slate-600 hover:bg-accent-50 hover:text-accent-700',
   )
 }
 
@@ -79,30 +82,19 @@ function ThemeToggle({ className }: { className?: string }) {
 }
 
 function Wordmark() {
-  return (
-    <div className="flex items-baseline gap-2">
-      <span className="text-base font-extrabold tracking-tight text-flame-500">CANTEEN</span>
-      <span className="text-sm font-semibold text-white">Punching</span>
-    </div>
-  )
+  return <span className="text-base font-extrabold tracking-tight text-accent-600">CANTEEN</span>
 }
 
-/** On the dark rail the supplied artwork sits on a white plate rather than
- *  being recoloured: a logo is not ours to invert. */
-function Brand() {
+/** The plate is an explicit white, not the bg-white utility: that one is
+ *  remapped to a dark surface in dark mode, and the plate is here so the
+ *  artwork is never asked to sit on - or be inverted for - a dark background.
+ *  A logo is not ours to recolour. */
+function Brand({ compact }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2">
-      <Logo
-        wordmark={<Wordmark />}
-        // An explicit white, not the bg-white utility: that one is remapped to
-        // a dark surface in dark mode, and the plate exists so the artwork is
-        // never asked to sit on - or be inverted for - a dark background.
-        className="h-7 max-w-36 rounded-md bg-[#ffffff] px-2 py-1"
-      />
-      <span className="rounded-md bg-accent-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-        V1
-      </span>
-    </div>
+    <Logo
+      className={cn('max-w-44 rounded-md bg-[#ffffff] p-1', compact ? 'h-7' : 'h-9')}
+      wordmark={<Wordmark />}
+    />
   )
 }
 
@@ -116,25 +108,25 @@ export function AppShell() {
   return (
     <div className="min-h-dvh bg-shell lg:grid lg:grid-cols-[16.5rem_1fr]">
       {/* Desktop rail */}
-      <aside className="hidden bg-navy-900 lg:flex lg:flex-col">
+      <aside className="hidden border-r border-slate-200 bg-white lg:flex lg:flex-col">
         <div className="px-5 py-5">
           <Brand />
-          <p className="mt-2 text-sm font-semibold text-white">Canteen Punching</p>
-          <p className="text-xs text-slate-400">Punch analytics</p>
+          <p className="mt-3 text-sm font-semibold text-slate-900">Canteen Punching</p>
+          <p className="text-xs text-slate-500">Punch analytics</p>
         </div>
         <nav aria-label="Main" className="flex-1 space-y-1.5 px-3">
           <NavItems items={visible} />
         </nav>
-        <div className="space-y-2 border-t border-navy-700 px-3 py-4">
-          <ThemeToggle className="w-full text-slate-300 hover:bg-navy-700 hover:text-white" />
+        <div className="space-y-2 border-t border-slate-200 px-3 py-4">
+          <ThemeToggle className="w-full text-slate-600 hover:bg-accent-50 hover:text-accent-700" />
           <div className="px-2">
-            <p className="truncate text-xs font-medium text-slate-200">
+            <p className="truncate text-xs font-medium text-slate-700">
               {profile?.display_name ?? 'Signed in'}
             </p>
             <button
               type="button"
               onClick={signOut}
-              className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white"
+              className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900"
             >
               <LogOut className="size-3.5" aria-hidden />
               Sign out
@@ -145,20 +137,20 @@ export function AppShell() {
 
       <div className="flex min-h-dvh flex-col">
         {/* Mobile top bar */}
-        <header className="flex items-center justify-between bg-navy-900 px-4 py-3 lg:hidden">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
           <button
             type="button"
             aria-label="Open navigation"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
-            className="rounded-lg p-2 text-slate-200 hover:bg-navy-700"
+            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
           >
             <Menu className="size-5" aria-hidden />
           </button>
-          <Brand />
+          <Brand compact />
           <div className="flex items-center gap-1">
-            <ThemeToggle className="text-slate-300 [&_span]:hidden" />
-            <button type="button" onClick={signOut} className="text-xs text-slate-300">
+            <ThemeToggle className="text-slate-600 [&_span]:hidden" />
+            <button type="button" onClick={signOut} className="text-xs text-slate-500">
               Sign out
             </button>
           </div>
@@ -173,13 +165,13 @@ export function AppShell() {
             />
             <nav
               aria-label="Main"
-              className="absolute inset-y-0 left-0 w-72 space-y-1.5 overflow-y-auto bg-navy-900 p-3 shadow-xl"
+              className="absolute inset-y-0 left-0 w-72 space-y-1.5 overflow-y-auto bg-white p-3 shadow-xl"
             >
               <button
                 type="button"
                 aria-label="Close navigation"
                 onClick={() => setDrawerOpen(false)}
-                className="mb-2 rounded-lg p-2 text-slate-200 hover:bg-navy-700"
+                className="mb-2 rounded-lg p-2 text-slate-600 hover:bg-slate-100"
               >
                 <X className="size-5" aria-hidden />
               </button>
@@ -207,7 +199,7 @@ export function AppShell() {
                 className={({ isActive }) =>
                   cn(
                     'flex flex-col items-center gap-0.5 px-2 py-2.5 text-center text-[11px]',
-                    isActive ? 'font-semibold text-flame-600' : 'text-slate-600',
+                    isActive ? 'font-semibold text-accent-600' : 'text-slate-600',
                   )
                 }
               >

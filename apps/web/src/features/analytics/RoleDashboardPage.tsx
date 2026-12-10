@@ -45,6 +45,7 @@ import {
   toCivil,
   type TimeWindow,
 } from '@/lib/civil'
+import { roleKey, roleLabel } from '@/lib/roles'
 import { supabase } from '@/lib/supabase'
 import { formatCount } from '@/lib/utils'
 import {
@@ -83,19 +84,6 @@ type PersonPunch = {
   department_snapshot: string | null
   location_snapshot: string | null
 }
-
-/** The EXECUTIVE worksheet has no Category column: its three job titles are in
- *  the sheet name and nowhere in the data, so it is one role, named for what it
- *  actually is rather than split into three by guessing. */
-function roleLabel(role: Pick<Role, 'source_sheet' | 'category'>) {
-  if (role.category) return role.category
-  return role.source_sheet === 'EXECUTIVE'
-    ? 'Executives, Associates & Apprentices'
-    : 'No category recorded'
-}
-
-const roleKey = (role: Pick<Role, 'source_sheet' | 'category'>) =>
-  `${role.source_sheet}|${role.category ?? ''}`
 
 function Tile({
   label,

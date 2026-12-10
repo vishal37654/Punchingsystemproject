@@ -1,8 +1,10 @@
 /**
  * Browse the normalized punch events.
  *
- * Reads punch_events, not the raw tables: this is the analytics layer, and the
- * source_sheet column is what lets a row say which worksheet it came from.
+ * Reads punch_events, not the raw tables: this is the analytics layer, and
+ * category_snapshot is what lets a row say which role it belongs to. The role
+ * is the workbook's own Category wording, copied through and never
+ * interpreted; see lib/roles.ts.
  *
  * Paging, filtering and searching happen in the database. Pulling the whole
  * table into the browser would work today at a few hundred rows and stop
@@ -17,20 +19,18 @@ import { useState } from 'react'
 
 import { DateRangePicker, type CivilRange } from '@/components/DateRangePicker'
 import { formatCivilDMY, toCivil } from '@/lib/civil'
+import { roleFromKey, roleKey, roleLabel } from '@/lib/roles'
 import { supabase } from '@/lib/supabase'
 import { cn, formatCount } from '@/lib/utils'
 
 const PAGE_SIZES = [10, 25, 50, 100] as const
 
-const SOURCES = [
-  { value: 'all', label: 'Both worksheets' },
-  { value: 'CONTRACT', label: 'CONTRACT LIST' },
-  { value: 'EXECUTIVE', label: 'EXECUTIVES ASSOCIATES APPRENTIC' },
-] as const
+const ALL_ROLES = 'all'
 
 type PunchRow = {
   id: string
   source_sheet: 'CONTRACT' | 'EXECUTIVE'
+  category_snapshot: string | null
   source_employee_identifier: string
   employee_name_snapshot: string | null
   department_snapshot: string | null
@@ -38,13 +38,15 @@ type PunchRow = {
   punch_time: string | null
 }
 
-type ColumnKey = 'sno' | 'date' | 'time' | 'source' | 'identifier' | 'name' | 'department'
+type RoleOption = { source_sheet: 'CONTRACT' | 'EXECUTIVE'; category: string | null }
+
+type ColumnKey = 'sno' | 'date' | 'time' | 'role' | 'identifier' | 'name' | 'department'
 
 const COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: 'sno', label: 'S.No' },
   { key: 'date', label: 'Date' },
   { key: 'time', label: 'Time' },
-  { key: 'source', label: 'Source' },
+  { key: 'role', label: 'Role' },
   { key: 'identifier', label: 'Identifier' },
   { key: 'name', label: 'Name' },
   { key: 'department', label: 'Department' },
@@ -56,21 +58,35 @@ export function PunchExplorerPage() {
     start.setDate(start.getDate() - 29)
     return { from: toCivil(start), to: toCivil(new Date()) }
   })
-  const [source, setSource] = useState<string>('all')
+  const [role, setRole] = useState<string>(ALL_ROLES)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState<number>(10)
   const [filtersOpen, setFiltersOpen] = useState(true)
 
+  /** The roles present in the chosen range, from the same RPC the dashboard
+   *  uses, so the two pages can never disagree about what the roles are. */
+  const roles = useQuery({
+    queryKey: ['punch-roles', range],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_punch_roles', {
+        p_from: range.from,
+        p_to: range.to,
+      })
+      if (error) throw error
+      return (data ?? []) as RoleOption[]
+    },
+  })
+
   const { data, error, isPending } = useQuery({
-    queryKey: ['punch-events', range, source, search, page, pageSize],
+    queryKey: ['punch-events', range, role, search, page, pageSize],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       let query = supabase
         .from('punch_events')
         .select(
-          'id, source_sheet, source_employee_identifier, employee_name_snapshot,' +
-            ' department_snapshot, punch_date, punch_time',
+          'id, source_sheet, category_snapshot, source_employee_identifier,' +
+            ' employee_name_snapshot, department_snapshot, punch_date, punch_time',
           { count: 'exact' },
         )
         .gte('punch_date', range.from)
@@ -79,7 +95,16 @@ export function PunchExplorerPage() {
         .order('punch_time', { ascending: true, nullsFirst: false })
         .range(page * pageSize, page * pageSize + pageSize - 1)
 
-      if (source !== 'all') query = query.eq('source_sheet', source)
+      if (role !== ALL_ROLES) {
+        // A role is a sheet AND a category, and the EXECUTIVE sheet's category
+        // is null - which `.eq` would never match, so it is asked for by name.
+        const parts = roleFromKey(role)
+        query = query.eq('source_sheet', parts.source_sheet)
+        query =
+          parts.category === null
+            ? query.is('category_snapshot', null)
+            : query.eq('category_snapshot', parts.category)
+      }
 
       if (search.trim() !== '') {
         // Identifier or name. Commas would be read as separators by PostgREST's
@@ -113,10 +138,10 @@ export function PunchExplorerPage() {
         return formatCivilDMY(row.punch_date)
       case 'time':
         return <span className="font-mono text-xs">{row.punch_time ?? '—'}</span>
-      case 'source':
+      case 'role':
         return (
           <span className="rounded-md bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700">
-            {row.source_sheet}
+            {roleLabel({ source_sheet: row.source_sheet, category: row.category_snapshot })}
           </span>
         )
       case 'identifier':
@@ -156,14 +181,17 @@ export function PunchExplorerPage() {
         {filtersOpen && (
           <div className="mt-3 flex flex-wrap items-end gap-4">
             <label className="text-sm">
-              <span className="block text-xs font-medium text-slate-600">Source worksheet</span>
+              <span className="block text-xs font-medium text-slate-600">Role</span>
               <select
-                value={source}
-                onChange={(e) => resetPage(setSource)(e.target.value)}
-                className="well mt-1 w-56 px-3 py-2 text-sm"
+                value={role}
+                onChange={(e) => resetPage(setRole)(e.target.value)}
+                className="well mt-1 w-72 px-3 py-2 text-sm"
               >
-                {SOURCES.map((s) => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
+                <option value={ALL_ROLES}>All roles</option>
+                {(roles.data ?? []).map((option) => (
+                  <option key={roleKey(option)} value={roleKey(option)}>
+                    {roleLabel(option)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -306,8 +334,9 @@ export function PunchExplorerPage() {
 
       <p className="text-xs text-slate-500">
         Columns hold the source text as it was on the day of import. Contractor and Door are stored
-        for CONTRACT LIST rows and are not shown here. Search and paging run in the database, so a
-        match outside the current page is still found.
+        for CONTRACT LIST rows and are not shown here. Role is the workbook's own Category
+        wording. Search and paging run in the database, so a match outside the current page is
+        still found.
       </p>
     </div>
   )
