@@ -29,6 +29,9 @@ it before changing anything structural. Working notes for AI assistants are in
   detection, required-header checks that name the missing column, row-level
   rejection with the Excel row number, and blank-row counting that makes a
   batch reconcile.
+- Tested payload building: raw-table rows, per-row hashing, the email and file
+  identity that makes a repeat run a no-op, insert chunking, and a guard that
+  refuses to build a batch whose counts do not add up.
 - Four synthetic workbook fixtures, reproducible from a script.
 
 Not built yet: the Gmail and Drive layer, the batched write to Supabase, and

@@ -10,13 +10,14 @@ daily time-driven trigger, timezone `Asia/Kolkata`.
 | --- | --- | --- |
 | `Normalize.js` | Done, unit tested | Pure header, date, time, identifier and hash normalization |
 | `Parse.js` | Done, unit tested | Worksheet specs, schema validation, row parsing, rejection reporting |
+| `Batch.js` | Done, unit tested | Raw-table payloads, record hashing, reconciliation guard, insert chunking |
 | `Config.js` | Done | Script Property contract and validation |
 
 `Normalize.js` holds every piece of logic that can be tested without Google:
 
 ```bash
 cd automation
-node --test tests/normalize.test.mjs tests/parse.test.mjs
+node --test tests/normalize.test.mjs tests/parse.test.mjs tests/batch.test.mjs
 ```
 
 `Parse.js` turns a worksheet — a 2D array of cell values — into records,
@@ -25,9 +26,13 @@ Drive/XLSX reader can be swapped without touching any parsing rule.
 
 ## What is deliberately not here yet
 
-Gmail matching, Drive/XLSX reading and the Supabase POST client. Parsing and
-validation (Milestone 2) are done; what remains is the Google I/O around them
-plus the batched write. They are not written yet because the rules they implement
+Gmail matching, Drive/XLSX reading and the HTTP transport. Parsing, validation
+and payload building are done and tested; what remains is the Google I/O at one
+end and the authenticated POST at the other.
+
+`Batch.js` takes hashing as an argument rather than importing it, so Apps Script
+passes a `Utilities.computeDigest` wrapper and the tests pass Node's `crypto`.
+It throws rather than build a batch whose row counts do not reconcile. They are not written yet because the rules they implement
 are still unanswered (PRD 19):
 
 - the exact sender address;

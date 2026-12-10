@@ -11,7 +11,7 @@ anything structural; follow it or raise the conflict explicitly.
 
 ```
 apps/web/              React + TS + Vite PWA: auth, routing, shell, Overview page
-automation/apps-script/ Normalize.js + Parse.js (tested) + Config.js; Gmail/Drive layer not written
+automation/apps-script/ Normalize.js + Parse.js + Batch.js (tested) + Config.js; Gmail/Drive/HTTP not written
 automation/tests/      node --test over the pure normalization logic
 supabase/migrations/   0001..0005 — full v1 schema, RLS, dashboard RPC
 supabase/seed.sql      permissions, roles, role_permissions
