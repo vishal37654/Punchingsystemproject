@@ -42,11 +42,13 @@ type RoleOption = { source_sheet: 'CONTRACT' | 'EXECUTIVE'; category: string | n
 
 type ColumnKey = 'sno' | 'date' | 'time' | 'role' | 'identifier' | 'name' | 'department'
 
-const COLUMNS: { key: ColumnKey; label: string }[] = [
-  { key: 'sno', label: 'S.No' },
+/** `center` is for the columns whose cell is a badge or a counter rather than
+ *  text: a pill centred under a left-aligned heading reads as misaligned. */
+const COLUMNS: { key: ColumnKey; label: string; center?: boolean }[] = [
+  { key: 'sno', label: 'S.No', center: true },
   { key: 'date', label: 'Date' },
   { key: 'time', label: 'Time' },
-  { key: 'role', label: 'Role' },
+  { key: 'role', label: 'Role', center: true },
   { key: 'identifier', label: 'Identifier' },
   { key: 'name', label: 'Name' },
   { key: 'department', label: 'Department' },
@@ -261,6 +263,7 @@ export function PunchExplorerPage() {
                     scope="col"
                     className={cn(
                       'whitespace-nowrap px-4 py-3',
+                      column.center && 'text-center',
                       i === 0 && 'rounded-l-xl',
                       i === COLUMNS.length - 1 && 'rounded-r-xl',
                     )}
@@ -295,7 +298,10 @@ export function PunchExplorerPage() {
                   )}
                 >
                   {COLUMNS.map((column) => (
-                    <td key={column.key} className="whitespace-nowrap px-4 py-3">
+                    <td
+                      key={column.key}
+                      className={cn('whitespace-nowrap px-4 py-3', column.center && 'text-center')}
+                    >
                       {cell(column.key, row, index)}
                     </td>
                   ))}
