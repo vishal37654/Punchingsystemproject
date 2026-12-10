@@ -2,7 +2,7 @@
   "name": "canteen-punching-management",
   "private": true,
   "version": "0.1.0",
-  "description": "Canteen Punching Management System \u00e2\u20ac\u201d web PWA, Supabase schema and Gmail ingestion automation",
+  "description": "Canteen Punching Management System â€” web PWA, Supabase schema and Gmail ingestion automation",
   "scripts": {
     "dev": "npm --prefix apps/web run dev",
     "build": "npm --prefix apps/web run build",
@@ -14,6 +14,7 @@
     "inspect": "node automation/inspect-workbook.mjs"
   },
   "devDependencies": {
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "pg": "^8.23.1"
   }
 }
