@@ -338,6 +338,91 @@ async function verify(db) {
   if (leaks.length === 0 && blocked.length === 0 && overreach.length === 0) console.log('  RLS behaves: anon and strangers see nothing, admin sees everything.')
 }
 
+/**
+ * One upload, end to end, as the administrator would run it: open a batch,
+ * write raw rows, normalize, read the dashboard. Rolled back at the end, so it
+ * can be run against a live project without leaving anything behind.
+ */
+async function smoke(db) {
+  const user = await db.query('select id from auth.users order by created_at limit 1')
+  const uid = user.rows[0].id
+
+  await db.query('begin')
+  try {
+    await db.query('set local role authenticated')
+    await db.query(`select set_config('request.jwt.claims', $1, true)`,
+      [JSON.stringify({ sub: uid, role: 'authenticated' })])
+
+    const batch = await db.query(
+      `insert into public.import_batches
+         (schema_version, status, started_by, source_filename, file_sha256,
+          contract_rows_total, contract_rows_accepted, executive_rows_total, executive_rows_accepted)
+       values ('smoke', 'IMPORTING', $1, 'smoke.xlsx', repeat('b', 64), 2, 2, 1, 1)
+       returning id`, [uid])
+    const batchId = batch.rows[0].id
+    console.log(`\n  batch opened      ${batchId}`)
+
+    await db.query(
+      `insert into public.contract_punch_raw
+         (import_batch_id, source_row_number, card_number, employee_code, employee_name,
+          department, contractor, swipe_date, swipe_time, door, source_record_hash)
+       values
+         ($1, 1, '045678', '0012', 'SMOKE ONE', 'MOULDING EL', 'BISMILLA ENTERPRISES_EF',
+          date '2026-12-08', time '09:05', 'ALFD ENR CANTEEN 1', repeat('1', 64)),
+         ($1, 2, '045679', '0013', 'SMOKE TWO', 'ASSEMBLY', 'BISMILLA ENTERPRISES_EF',
+          date '2026-12-08', time '12:40', 'ALFD ENR EL CANTEEN 2', repeat('2', 64))`, [batchId])
+
+    await db.query(
+      `insert into public.executive_punch_raw
+         (import_batch_id, source_row_number, punch_date, employee_no, employee_name,
+          dept_code, start_time, punch_type_description, source_record_hash)
+       values ($1, 1, date '2026-12-08', 'E-0001', 'SMOKE THREE', 'D01', time '12:15',
+               'System Upload (Through Clock)', repeat('3', 64))`, [batchId])
+    console.log('  raw rows written  3')
+
+    const normalized = await db.query('select * from public.normalize_import_batch($1)', [batchId])
+    const n = normalized.rows[0]
+    console.log(`  normalized        CONTRACT ${n.contract_events}, EXECUTIVE ${n.executive_events}, unmapped ${n.unmapped}`)
+
+    // Re-running must add nothing: the (source_sheet, source_record_id) unique
+    // constraint is what makes a retry safe.
+    const again = await db.query('select * from public.normalize_import_batch($1)', [batchId])
+    console.log(`  re-run added      CONTRACT ${again.rows[0].contract_events}, EXECUTIVE ${again.rows[0].executive_events}`)
+
+    const events = await db.query(
+      // punch_date::text, because the driver turns a date into a local-midnight
+      // Date and printing it as UTC would show the previous day.
+      `select source_sheet, source_employee_identifier, punch_date::text as punch_date, punch_time,
+              event_timestamp, department_snapshot, contractor_snapshot, location_snapshot,
+              canteen_location_id, employee_id, event_semantics_status, duplicate_status
+       from public.punch_events where import_batch_id = $1 order by source_sheet, punch_time`, [batchId])
+    console.log('')
+    for (const e of events.rows) {
+      console.log(`  ${e.source_sheet.padEnd(9)} id=${e.source_employee_identifier.padEnd(7)} ` +
+        `${e.punch_date} ${String(e.punch_time)} ` +
+        `ts=${e.event_timestamp ? e.event_timestamp.toISOString() : 'null'} ` +
+        `dept=${e.department_snapshot ?? '-'} contractor=${e.contractor_snapshot ?? '-'} ` +
+        `door=${e.location_snapshot ?? '-'} canteen=${e.canteen_location_id ?? 'unapproved'} ` +
+        `employee=${e.employee_id ?? 'unmapped'} ${e.event_semantics_status}/${e.duplicate_status}`)
+    }
+
+    await db.query(
+      `update public.import_batches set status = 'COMPLETED', completed_at = now() where id = $1`,
+      [batchId])
+
+    const summary = await db.query(
+      `select * from public.get_dashboard_summary('2026-12-01', '2026-12-31', null)`)
+    console.log('\n  dashboard:', JSON.stringify(summary.rows[0]))
+
+    const contractOnly = await db.query(
+      `select total_punch_rows from public.get_dashboard_summary('2026-12-01', '2026-12-31', 'CONTRACT')`)
+    console.log(`  CONTRACT only:    ${contractOnly.rows[0].total_punch_rows} rows`)
+  } finally {
+    await db.query('rollback')
+    console.log('\n  rolled back; nothing was kept.')
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2)
   const db = client()
@@ -354,6 +439,11 @@ async function main() {
 
     if (args.includes('--verify')) {
       await verify(db)
+      return
+    }
+
+    if (args.includes('--smoke')) {
+      await smoke(db)
       return
     }
 

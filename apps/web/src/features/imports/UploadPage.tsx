@@ -146,13 +146,26 @@ export function UploadPage() {
           }
         }
 
+        // Raw rows are layer one. The analytics read punch_events, so without
+        // this the import finishes and every number stays at zero.
+        setProgress('Normalizing into punch events…')
+        const { data: normalized, error: normalizeError } = await supabase
+          .rpc('normalize_import_batch', { p_batch_id: batchId })
+          .single<{ contract_events: number; executive_events: number; unmapped: number }>()
+        if (normalizeError) throw normalizeError
+
         const { error: doneError } = await supabase
           .from('import_batches')
           .update({ status: 'COMPLETED', completed_at: new Date().toISOString() })
           .eq('id', batchId)
         if (doneError) throw doneError
 
-        return { batchId, rows: payload.contract_rows.length + payload.executive_rows.length }
+        return {
+          batchId,
+          rows: payload.contract_rows.length + payload.executive_rows.length,
+          events: normalized.contract_events + normalized.executive_events,
+          unmapped: normalized.unmapped,
+        }
       } catch (error) {
         // Leave the failed batch in place rather than deleting it: a partial
         // import that nobody can see is worse than one that is labelled.
@@ -164,7 +177,7 @@ export function UploadPage() {
       setProgress(null)
       setPreview(null)
       if (fileInput.current) fileInput.current.value = ''
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] })
     },
     onError: () => setProgress(null),
   })
@@ -225,8 +238,16 @@ export function UploadPage() {
       {importRows.isSuccess && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="text-sm font-medium text-emerald-800">
-            Imported {formatCount(importRows.data.rows)} rows.
+            Imported {formatCount(importRows.data.rows)} rows and created{' '}
+            {formatCount(importRows.data.events)} punch events.
           </p>
+          {importRows.data.unmapped > 0 && (
+            <p className="mt-1 text-xs text-emerald-700">
+              {formatCount(importRows.data.unmapped)} of them are not yet linked to an employee
+              record. They stay visible and counted; employee mapping is a later milestone, and
+              nothing is matched by name.
+            </p>
+          )}
           <p className="mt-1 text-xs text-emerald-700">Batch {importRows.data.batchId}</p>
         </div>
       )}
