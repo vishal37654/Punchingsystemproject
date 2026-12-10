@@ -185,6 +185,41 @@ async function report(db) {
     console.log(`data: ${c.batches} batches, raw ${c.contract_raw} CONTRACT + ${c.executive_raw} EXECUTIVE, ` +
       `${c.events} punch events, ${c.errors} rejections`)
 
+    if (Number(c.events) > 0) {
+      const m = await db.query(`
+        select
+          (select count(*) from punch_events where source_identifier_type is null) as untyped,
+          (select count(*) from punch_events where employee_id is null) as unmapped_rows,
+          (select count(*) from unmapped_source_identifiers) as unmapped_people,
+          (select count(*) from employees) as employees,
+          (select count(*) from employee_source_identifiers where mapping_status = 'MAPPED') as mappings
+      `)
+      const x = m.rows[0]
+      console.log(`mapping: ${x.unmapped_people} distinct identifiers unmapped across ${x.unmapped_rows} rows, ` +
+        `${x.employees} employees, ${x.mappings} mappings` +
+        (Number(x.untyped) > 0 ? `  !! ${x.untyped} rows missing source_identifier_type` : ''))
+
+      const byType = await db.query(`
+        select source_sheet, source_identifier_type, count(*)::int as n
+        from unmapped_source_identifiers group by 1, 2 order by 1, 2
+      `)
+      for (const t of byType.rows) {
+        console.log(`  ${t.source_sheet.padEnd(9)} ${String(t.source_identifier_type).padEnd(18)} ${t.n}`)
+      }
+
+      // The same identifier value in both sheets may or may not be the same
+      // person: that is PRD 19's authoritative-identifier question. Counting
+      // the overlap says how often it actually comes up.
+      const overlap = await db.query(`
+        select count(*)::int as n from (
+          select identifier_value from unmapped_source_identifiers where source_sheet = 'CONTRACT'
+          intersect
+          select identifier_value from unmapped_source_identifiers where source_sheet = 'EXECUTIVE'
+        ) both_sheets
+      `)
+      console.log(`  identifiers in BOTH sheets: ${overlap.rows[0].n}`)
+    }
+
     const recent = await db.query(`
       select source_filename, status, created_at,
              contract_rows_accepted, executive_rows_accepted, rows_rejected
@@ -435,6 +470,35 @@ async function smoke(db) {
     await db.query(
       `update public.import_batches set status = 'COMPLETED', completed_at = now() where id = $1`,
       [batchId])
+
+    // Mapping, as the Employee Mapping page performs it.
+    const worklist = await db.query(
+      `select source_sheet, source_identifier_type, identifier_value, punch_count, names
+       from public.unmapped_source_identifiers order by identifier_value`)
+    console.log(`\n  worklist          ${worklist.rowCount} unmapped identifiers`)
+
+    const target = worklist.rows[0]
+    const employee = await db.query(
+      `insert into public.employees (canonical_employee_code, display_name)
+       values ($1, $2) returning id`,
+      [target.identifier_value, target.names?.[0] ?? null])
+
+    await db.query(
+      `insert into public.employee_source_identifiers
+         (employee_id, source_sheet, identifier_type, identifier_value,
+          mapping_status, reviewed_by, reviewed_at)
+       values ($1, $2, $3, $4, 'MAPPED', $5, now())`,
+      [employee.rows[0].id, target.source_sheet, target.source_identifier_type,
+       target.identifier_value, uid])
+
+    const applied = await db.query('select public.apply_employee_mappings() as n')
+    console.log(`  mapped ${target.identifier_value}: ${applied.rows[0].n} punch rows attached`)
+
+    const again2 = await db.query('select public.apply_employee_mappings() as n')
+    console.log(`  re-applied        ${again2.rows[0].n} rows (already attached ones are left alone)`)
+
+    const left = await db.query('select count(*)::int as n from public.unmapped_source_identifiers')
+    console.log(`  worklist now      ${left.rows[0].n} unmapped identifiers`)
 
     const summary = await db.query(
       `select * from public.get_dashboard_summary('2026-12-01', '2026-12-31', null)`)

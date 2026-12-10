@@ -4,6 +4,7 @@ import { PlaceholderPage } from '@/app/PlaceholderPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute, RequirePermission } from '@/features/auth/ProtectedRoute'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
+import { EmployeeMappingPage } from '@/features/mappings/EmployeeMappingPage'
 import { PunchExplorerPage } from '@/features/punches/PunchExplorerPage'
 import type { Permission } from '@/types/permissions'
 
@@ -19,7 +20,6 @@ const pending: { path: string; permission: Permission; milestone: string }[] = [
   { path: 'reports', permission: 'reports.view', milestone: 'Milestone 4' },
   { path: 'imports', permission: 'imports.view', milestone: 'Milestone 2' },
   { path: 'automation', permission: 'automation.manage', milestone: 'Milestone 3' },
-  { path: 'mappings/employees', permission: 'mappings.manage', milestone: 'Milestone 2' },
   { path: 'mappings/canteens', permission: 'mappings.manage', milestone: 'Milestone 2' },
   { path: 'users', permission: 'users.view', milestone: 'Milestone 1' },
   { path: 'audit', permission: 'audit.view', milestone: 'Milestone 6' },
@@ -37,6 +37,10 @@ export const router = createBrowserRouter([
           {
             element: <RequirePermission permission="dashboard.view" />,
             children: [{ index: true, element: <OverviewPage /> }],
+          },
+          {
+            element: <RequirePermission permission="mappings.manage" />,
+            children: [{ path: 'mappings/employees', element: <EmployeeMappingPage /> }],
           },
           {
             element: <RequirePermission permission="punch.view" />,
