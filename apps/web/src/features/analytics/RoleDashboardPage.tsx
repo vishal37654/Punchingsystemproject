@@ -16,7 +16,6 @@ import {
   CalendarRange,
   ChevronRight,
   Clock3,
-  Info,
   Table2,
   Users,
   X,
@@ -451,7 +450,7 @@ export function RoleDashboardPage() {
             Roles
           </h2>
 
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {roles.isPending && <p className="text-sm text-slate-500">Loading roles…</p>}
             {roles.data?.length === 0 && (
               <p className="text-sm text-slate-500">No punches in this date range.</p>
@@ -464,55 +463,42 @@ export function RoleDashboardPage() {
                   key={roleKey(r)}
                   type="button"
                   onClick={() => setRole(r)}
-                  className="group card p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgb(15_23_42/0.3)]"
+                  className="group card p-4 text-left transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgb(15_23_42/0.3)]"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-50 text-sm font-bold text-accent-700">
-                        {rank + 1}
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold leading-snug text-slate-900">
-                          {roleLabel(r)}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                          {r.source_sheet}
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-accent-600" />
+                  <div className="flex items-start justify-between gap-2">
+                    <p
+                      className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-900"
+                      title={roleLabel(r)}
+                    >
+                      <span className="mr-1.5 text-accent-600">{rank + 1}.</span>
+                      {roleLabel(r)}
+                    </p>
+                    <ChevronRight className="mt-0.5 size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-accent-600" />
                   </div>
 
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-slate-900">
+                  <div className="mt-2 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold leading-none text-slate-900">
                       {formatCount(punches)}
                     </span>
-                    <span className="text-xs text-slate-500">punch rows</span>
-                  </div>
-
-                  {/* Share of the scope, drawn as well as written: the bar
-                      makes four cards comparable at a glance, and the number
-                      beside it means the bar never has to be measured. */}
-                  <div className="mt-3">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-accent-600 transition-[width] duration-700"
-                        style={{ width: `${Math.max(share * 100, 1.5)}%` }}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500">
-                      {(share * 100).toFixed(share < 0.1 ? 1 : 0)}% of punch rows in scope
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3 text-[11px]">
-                    <span className="rounded-md bg-slate-50 px-2 py-1 text-slate-600">
-                      {formatCount(Number(r.people))} people
-                    </span>
-                    <span className="rounded-md bg-slate-50 px-2 py-1 text-slate-600">
-                      {formatCount(Number(r.days))} days
+                    <span className="text-[11px] text-slate-500">punch rows</span>
+                    {/* The share is written as well as drawn, so the bar below
+                        never has to be measured to be read. */}
+                    <span className="ml-auto text-[11px] font-semibold text-accent-700">
+                      {(share * 100).toFixed(share < 0.1 ? 1 : 0)}%
                     </span>
                   </div>
+
+                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-accent-600 transition-[width] duration-700"
+                      style={{ width: `${Math.max(share * 100, 1.5)}%` }}
+                    />
+                  </div>
+
+                  <p className="mt-2.5 text-[11px] text-slate-500">
+                    {formatCount(Number(r.people))} people · {formatCount(Number(r.days))} days ·{' '}
+                    {r.source_sheet}
+                  </p>
                 </button>
               )
             })}
@@ -949,17 +935,6 @@ export function RoleDashboardPage() {
         </>
       )}
 
-      {/* Not a disclaimer in grey fine print: these three sentences are the
-          difference between reading these numbers correctly and not. */}
-      <aside className="card flex gap-3 p-4">
-        <Info className="mt-0.5 size-4 shrink-0 text-accent-600" aria-hidden />
-        <p className="text-xs leading-relaxed text-slate-600">
-          Counts are punch rows for the selected scope. <strong>A punch is not a meal</strong> and a
-          row is not a person. Times are Asia/Kolkata as recorded in the source; the meaning of the
-          time field is still unconfirmed, so no duration or first/last-punch rule is derived from
-          it.
-        </p>
-      </aside>
     </div>
   )
 }
