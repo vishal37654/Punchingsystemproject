@@ -107,6 +107,11 @@ alter table audit_logs                 enable row level security;
 revoke all on all tables in schema public from anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
+-- The statements above apply to the tables that exist right now. This makes the
+-- same rule the default for tables created later by this role, so a future
+-- migration cannot reintroduce anonymous access by forgetting to revoke it.
+alter default privileges in schema public revoke all on tables from anon;
+
 -- ---------------------------------------------------------------------------
 -- Profiles and access control
 -- ---------------------------------------------------------------------------

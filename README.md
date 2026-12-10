@@ -25,9 +25,14 @@ it before changing anything structural. Working notes for AI assistants are in
 - The Overview dashboard, reading `get_dashboard_summary`.
 - Tested workbook normalization logic (dates, times, identifiers, duplicate
   headers, blank rows, record hashing).
+- Tested worksheet parsing and schema validation for both sheets: header-row
+  detection, required-header checks that name the missing column, row-level
+  rejection with the Excel row number, and blank-row counting that makes a
+  batch reconcile.
 - Four synthetic workbook fixtures, reproducible from a script.
 
-Not built yet: everything behind Milestones 2–6. Each unbuilt page is already
+Not built yet: the Gmail and Drive layer, the batched write to Supabase, and
+everything behind Milestones 4–6. Each unbuilt page is already
 routed behind its own permission guard and names the milestone it belongs to.
 
 The migrations have **not** been executed against a Postgres instance yet — no

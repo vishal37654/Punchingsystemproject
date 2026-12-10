@@ -9,7 +9,7 @@
     "lint": "npm --prefix apps/web run lint",
     "test": "npm run test:web && npm run test:automation",
     "test:web": "npm --prefix apps/web run test",
-    "test:automation": "node --test automation/tests/normalize.test.mjs",
+    "test:automation": "node --test automation/tests/normalize.test.mjs automation/tests/parse.test.mjs",
     "fixtures": "python -I test-fixtures/generate.py"
   }
 }

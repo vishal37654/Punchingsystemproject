@@ -9,19 +9,25 @@ daily time-driven trigger, timezone `Asia/Kolkata`.
 | File | Status | Purpose |
 | --- | --- | --- |
 | `Normalize.js` | Done, unit tested | Pure header, date, time, identifier and hash normalization |
+| `Parse.js` | Done, unit tested | Worksheet specs, schema validation, row parsing, rejection reporting |
 | `Config.js` | Done | Script Property contract and validation |
 
 `Normalize.js` holds every piece of logic that can be tested without Google:
 
 ```bash
 cd automation
-node --test tests/normalize.test.mjs
+node --test tests/normalize.test.mjs tests/parse.test.mjs
 ```
+
+`Parse.js` turns a worksheet — a 2D array of cell values — into records,
+rejections and counts. It never reads a file and never calls Supabase, so the
+Drive/XLSX reader can be swapped without touching any parsing rule.
 
 ## What is deliberately not here yet
 
-Gmail matching, Drive/XLSX reading and the Supabase POST client belong to
-Milestones 2 and 3. They are not written yet because the rules they implement
+Gmail matching, Drive/XLSX reading and the Supabase POST client. Parsing and
+validation (Milestone 2) are done; what remains is the Google I/O around them
+plus the batched write. They are not written yet because the rules they implement
 are still unanswered (PRD 19):
 
 - the exact sender address;
