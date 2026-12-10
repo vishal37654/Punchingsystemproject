@@ -43,14 +43,20 @@ export function LoginPage() {
   return (
     <div className="grid min-h-dvh place-items-center bg-shell p-6">
       <div className="card w-full max-w-sm p-6">
+        {/* The plate is an explicit white: the artwork was drawn for a light
+            background and is never inverted or recoloured for dark mode. */}
         <Logo
-          className="mb-4 h-9"
+          className="mb-4 h-10 rounded-lg bg-[#ffffff] p-1.5 shadow-sm ring-1 ring-black/5"
           wordmark={
-            <p className="mb-4 text-base font-extrabold tracking-tight text-flame-500">CANTEEN</p>
+            <p className="mb-4 text-base font-extrabold tracking-tight text-accent-600">
+              CanteenIQ
+            </p>
           }
         />
-        <h1 className="text-xl font-semibold text-slate-900">Canteen Punching Management</h1>
-        <p className="mt-1 text-sm text-slate-600">Sign in to continue.</p>
+        <h1 className="text-xl font-semibold text-slate-900">CanteenIQ</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Canteen punch analytics. Sign in to continue.
+        </p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div>

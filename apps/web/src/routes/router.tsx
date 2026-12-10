@@ -3,7 +3,6 @@ import { AppShell } from '@/app/AppShell'
 import { PlaceholderPage } from '@/app/PlaceholderPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute, RequirePermission } from '@/features/auth/ProtectedRoute'
-import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { EmployeeMappingPage } from '@/features/mappings/EmployeeMappingPage'
 import { PunchExplorerPage } from '@/features/punches/PunchExplorerPage'
 import type { Permission } from '@/types/permissions'
@@ -25,6 +24,11 @@ const pending: { path: string; permission: Permission; milestone: string }[] = [
   { path: 'settings', permission: 'settings.manage', milestone: 'Milestone 6' },
 ]
 
+/** One page, two routes. */
+const dashboard = async () => ({
+  Component: (await import('@/features/analytics/RoleDashboardPage')).RoleDashboardPage,
+})
+
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
@@ -34,21 +38,15 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           {
+            // The landing page. Lazy because the charting library is most of
+            // this chunk, and the shell should paint before it arrives.
             element: <RequirePermission permission="dashboard.view" />,
-            children: [{ index: true, element: <OverviewPage /> }],
+            children: [{ index: true, lazy: dashboard }],
           },
           {
+            // The same page under its old path, so saved links still work.
             element: <RequirePermission permission="analytics.view" />,
-            // Lazy: the charting library is most of this chunk and the page
-            // is not on the first screen.
-            children: [
-              {
-                path: 'analytics/employees',
-                lazy: async () => ({
-                  Component: (await import('@/features/analytics/RoleDashboardPage')).RoleDashboardPage,
-                }),
-              },
-            ],
+            children: [{ path: 'analytics/employees', lazy: dashboard }],
           },
           {
             element: <RequirePermission permission="mappings.manage" />,

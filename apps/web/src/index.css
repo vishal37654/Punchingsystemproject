@@ -169,6 +169,11 @@ table th {
 .dark .bg-slate-50\/80 { background-color: #161f34; }
 .dark .bg-slate-100 { background-color: #1d2742; }
 .dark .bg-shell { background-color: #0b111f; }
+/* An opacity modifier compiles to its own class, so each one used has to be
+   named here too - otherwise the translucent top bar keeps the light shell
+   colour over a dark page. */
+.dark .bg-shell\/90 { background-color: rgb(11 17 31 / 0.9); }
+.dark .bg-slate-50\/70 { background-color: rgb(24 34 58 / 0.7); }
 
 .dark .border-slate-100 { border-color: #223052; }
 .dark .border-slate-200 { border-color: #2a3a5e; }

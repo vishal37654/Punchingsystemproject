@@ -1,4 +1,7 @@
-# Canteen Punching Management System
+# CanteenIQ
+
+The Canteen Punching Management System of `docs/PRD.md`. CanteenIQ is the name the
+app wears; the PRD title stays the formal one.
 
 Reads the daily canteen punching email, imports its Excel attachment, and
 presents the punch data as analytics in a responsive web app that installs as a

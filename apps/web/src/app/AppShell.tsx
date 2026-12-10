@@ -75,7 +75,7 @@ function NavItems({
 }
 
 function Wordmark() {
-  return <span className="text-base font-extrabold tracking-tight text-accent-600">CANTEEN</span>
+  return <span className="text-base font-extrabold tracking-tight text-accent-600">CanteenIQ</span>
 }
 
 /** The plate is an explicit white, not the bg-white utility: that one is
@@ -85,7 +85,10 @@ function Wordmark() {
 function Brand({ compact }: { compact?: boolean }) {
   return (
     <Logo
-      className={cn('max-w-44 rounded-md bg-[#ffffff] p-1', compact ? 'h-7' : 'h-9')}
+      className={cn(
+        'max-w-44 rounded-lg bg-[#ffffff] p-1.5 shadow-sm ring-1 ring-black/5',
+        compact ? 'h-8' : 'h-10',
+      )}
       wordmark={<Wordmark />}
     />
   )

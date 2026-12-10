@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Canteen Punching Management',
-        short_name: 'Canteen Punch',
-        description: 'Canteen punching analytics and import administration',
+        name: 'CanteenIQ — Canteen Punch Analytics',
+        short_name: 'CanteenIQ',
+        description: 'Canteen punch analytics, imports and reporting',
         theme_color: '#0f172a',
         background_color: '#ffffff',
         display: 'standalone',
