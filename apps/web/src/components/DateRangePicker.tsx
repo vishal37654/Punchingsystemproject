@@ -11,6 +11,18 @@
  * Choices are a DRAFT until Apply. Cancel drops them. Nothing re-queries while
  * a half-made range is on screen, and a mis-click costs nothing.
  *
+ * The draft IS what DayPicker has selected - one piece of state, not two. An
+ * earlier version kept a committed draft and fell back to it whenever DayPicker
+ * reported no selection, which made clearing impossible: clicking the selected
+ * day deselected it, the fallback put it straight back, and the day appeared
+ * stuck. A single source of truth has no such disagreement to resolve.
+ *
+ * A click on a COMPLETE range starts a new one. Left alone, DayPicker drags the
+ * nearer end of the existing range to the clicked day, so once two ends are set
+ * there is no way to begin again - which is the other half of why the first day
+ * felt stuck. Every range picker people have used works the other way: click,
+ * click, done.
+ *
  * Dates cross every boundary as `yyyy-mm-dd` strings; see lib/civil.ts for why
  * a Date parsed as UTC is a day early for half the world. Display is
  * `dd/mm/yyyy`, and that string is never parsed back.
@@ -92,9 +104,8 @@ export function DateRangePicker({
   onTimeChange?: (window: TimeWindow) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<CivilRange>(value)
+  const [draft, setDraft] = useState<DateRange | undefined>()
   const [draftTime, setDraftTime] = useState<TimeWindow | undefined>(time)
-  const [picking, setPicking] = useState<DateRange | undefined>()
   const wrapper = useRef<HTMLDivElement>(null)
   // The clock is read when the popover opens, never during render: a Date built
   // while rendering is a new value every pass. Held as a civil string, so "after
@@ -104,23 +115,24 @@ export function DateRangePicker({
   // no clock reads during render.
   const [bounds, setBounds] = useState<{ start: Date; end: Date } | null>(null)
 
-  const close = () => {
-    setOpen(false)
-    setPicking(undefined)
-  }
+  const close = () => setOpen(false)
 
   const openPopover = () => {
     const now = new Date()
     today.current = toCivil(now)
     setBounds({ start: new Date(2020, 0), end: new Date(now.getFullYear() + 1, 11) })
-    setDraft(value)
+    setDraft({ from: fromCivil(value.from), to: fromCivil(value.to) })
     setDraftTime(time)
-    setPicking(undefined)
     setOpen(true)
   }
 
+  /** Only a complete range can be applied; until then Apply is disabled rather
+   *  than guessing the missing end. */
+  const complete = Boolean(draft?.from && draft.to)
+
   const apply = () => {
-    onChange(draft)
+    if (!draft?.from || !draft.to) return
+    onChange({ from: toCivil(draft.from), to: toCivil(draft.to) })
     if (draftTime && onTimeChange) onTimeChange(draftTime)
     close()
   }
@@ -144,19 +156,19 @@ export function DateRangePicker({
     }
   }, [open])
 
-  /** A first click sets the start and leaves the range open; the second
-   *  completes it. Only a complete range reaches the draft. */
-  const handleSelect = (range: DateRange | undefined) => {
-    setPicking(range)
-    if (range?.from && range.to) {
-      setDraft({ from: toCivil(range.from), to: toCivil(range.to) })
-    }
+  const timeSet = time && isTimeWindowSet(time)
+
+  /** With both ends set, the next click begins a fresh range at that day
+   *  rather than stretching the old one. */
+  const handleSelect = (next: DateRange | undefined, clicked: Date) => {
+    setDraft(draft?.from && draft.to ? { from: clicked, to: undefined } : next)
   }
 
-  const selected: DateRange | undefined =
-    picking ?? { from: fromCivil(draft.from), to: fromCivil(draft.to) }
-
-  const timeSet = time && isTimeWindowSet(time)
+  /** What the footer says the draft is, including the half-made state. */
+  const draftLabel = (end: 'from' | 'to') => {
+    const date = draft?.[end]
+    return date ? formatCivilDMY(toCivil(date)) : '…'
+  }
 
   return (
     <div ref={wrapper} className="relative text-sm">
@@ -198,7 +210,7 @@ export function DateRangePicker({
         <div
           role="dialog"
           aria-label="Choose a date range"
-          className="absolute right-0 z-30 mt-2 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-20px_rgb(15_23_42/0.35)]"
+          className="absolute right-0 z-30 mt-2 w-max max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-20px_rgb(15_23_42/0.35)]"
           style={
             {
               // The interface accent, which is also chart slot 1.
@@ -220,8 +232,8 @@ export function DateRangePicker({
                   key={preset.label}
                   type="button"
                   onClick={() => {
-                    setDraft(preset.range())
-                    setPicking(undefined)
+                    const next = preset.range()
+                    setDraft({ from: fromCivil(next.from), to: fromCivil(next.to) })
                   }}
                   className="block w-full px-4 py-2 text-left text-sm text-slate-600 hover:bg-white hover:text-accent-700"
                 >
@@ -234,10 +246,9 @@ export function DateRangePicker({
               <DayPicker
                 mode="range"
                 autoFocus
-                selected={selected}
+                selected={draft}
                 onSelect={handleSelect}
-                month={undefined}
-                defaultMonth={fromCivil(draft.from)}
+                defaultMonth={draft?.from ?? fromCivil(value.from)}
                 numberOfMonths={2}
                 captionLayout="dropdown"
                 navLayout="around"
@@ -245,7 +256,7 @@ export function DateRangePicker({
                 endMonth={bounds?.end}
                 weekStartsOn={localeWeekStart()}
                 disabled={(day: Date) => toCivil(day) > today.current}
-                className="[&_.rdp-dropdown]:text-sm [&_.rdp-month_caption]:text-sm [&_.rdp-weekday]:text-xs [&_.rdp-weekday]:font-medium [&_.rdp-weekday]:text-slate-400"
+                className="[&_.rdp-dropdown]:text-sm [&_.rdp-month_caption]:text-sm [&_.rdp-months]:flex-nowrap [&_.rdp-weekday]:text-xs [&_.rdp-weekday]:font-medium [&_.rdp-weekday]:text-slate-400"
               />
             </div>
           </div>
@@ -258,8 +269,7 @@ export function DateRangePicker({
 
           <div className="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3">
             <p className="text-sm text-slate-500">
-              {formatCivilDMY(draft.from)} <span className="text-slate-400">→</span>{' '}
-              {formatCivilDMY(draft.to)}
+              {draftLabel('from')} <span className="text-slate-400">→</span> {draftLabel('to')}
             </p>
             <div className="flex gap-2">
               <button
@@ -272,7 +282,8 @@ export function DateRangePicker({
               <button
                 type="button"
                 onClick={apply}
-                className="rounded-lg bg-accent-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-700"
+                disabled={!complete}
+                className="rounded-lg bg-accent-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Apply
               </button>
