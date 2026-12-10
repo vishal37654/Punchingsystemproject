@@ -1,6 +1,28 @@
 @import 'tailwindcss';
 
 /**
+ * Fonts, self-hosted.
+ *
+ * The stylesheet named Inter for months and never loaded it, so every screen
+ * was rendering in whatever sans the operating system happened to pick - which
+ * is most of why the app looked unfinished.
+ *
+ * Two families, each doing what it is good at. Poppins is the geometric face
+ * in the reference screens and carries the headings, the navigation and the
+ * labels. Inter carries body text and every table: at 12-13px in a dense grid
+ * Poppins' wide round forms and single-storey 'a' cost real legibility, and a
+ * report is read, not admired.
+ *
+ * Served from the bundle rather than a font CDN: the app is an offline-capable
+ * PWA, and a third-party font request would also hand every reader's IP
+ * address to someone who does not need it.
+ */
+@import '@fontsource-variable/inter';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/poppins/700.css';
+
+/**
  * The surface system.
  *
  * Soft light shell, white cards that lift off it, one accent blue for the
@@ -12,7 +34,8 @@
  * answer different questions and must not drift into each other.
  */
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Poppins', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* App shell */
   --color-shell: #eef1f7;
@@ -72,6 +95,23 @@ body,
 
 body {
   @apply bg-shell text-slate-900 antialiased;
+}
+
+/* Headings and the chrome around the data wear the display face; the data
+   itself does not. */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Figures line up in a column when every digit is the same width. */
+.tabular,
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Visible focus for keyboard users (PRD 6.5). */
