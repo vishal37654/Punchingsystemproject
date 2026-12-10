@@ -36,7 +36,10 @@ export const ALL_NAV_ITEMS: NavItem[] = [
   { path: '/punches', label: 'Punch Explorer', permission: 'punch.view', primary: true, built: true, icon: ListFilter },
   { path: '/duplicates', label: 'Duplicate Review', permission: 'duplicates.review' },
   { path: '/reports', label: 'Custom Reports', permission: 'reports.view' },
-  { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.view', primary: true, built: true, icon: Upload },
+  // The page WRITES, so it is gated on the write permission. imports.view only
+  // opens the history page; a reader shown an upload form that the database
+  // then refuses has been lied to by the menu.
+  { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.retry', primary: true, built: true, icon: Upload },
   { path: '/imports', label: 'Import History', permission: 'imports.view' },
   { path: '/automation', label: 'Email Automation', permission: 'automation.manage' },
   { path: '/mappings/employees', label: 'Employee Mapping', permission: 'mappings.manage' },

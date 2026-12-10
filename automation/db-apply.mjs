@@ -4,6 +4,7 @@
  *   node automation/db-apply.mjs            # apply everything, in one transaction
  *   node automation/db-apply.mjs --check    # connect and report state, change nothing
  *   node automation/db-apply.mjs --grant-admin <auth-user-uuid> "Display Name"
+ *   node automation/db-apply.mjs --grant MANAGER <uuid|email> "Display Name"
  *
  * Connection details come from the gitignored .env at the repository root, never
  * from the command line, so the password does not appear in shell history or in
@@ -248,13 +249,37 @@ async function report(db) {
   }
 }
 
-async function grantAdmin(db, userId, displayName) {
+/**
+ * Gives an existing auth user a profile and a role.
+ *
+ * Without a profile row the app shows "Account disabled" - which is correct:
+ * signing up is not the same as being allowed in, and nothing here creates the
+ * account itself. The role decides what they can do, and RLS enforces it; this
+ * only records the decision.
+ *
+ * The user is named by UUID or by email address. Email is what an owner knows.
+ */
+async function grantRole(db, userId, displayName, roleCode = 'SUPER_ADMIN') {
+  const valid = await db.query('select code from roles where code = $1', [roleCode])
+  if (valid.rowCount === 0) {
+    const all = await db.query('select code from roles order by code')
+    throw new Error(`Unknown role ${roleCode}. Roles: ${all.rows.map((r) => r.code).join(', ')}`)
+  }
+
+  if (userId && userId.includes('@')) {
+    const byEmail = await db.query('select id from auth.users where lower(email) = lower($1)', [userId])
+    if (byEmail.rowCount === 0) {
+      throw new Error(`No auth user with email ${userId}. They must sign up first.`)
+    }
+    userId = byEmail.rows[0].id
+  }
+
   if (!userId) {
     // No UUID given: fall back to the only auth user, if there is exactly one.
     const all = await db.query('select id, email from auth.users order by created_at')
     if (all.rowCount !== 1) {
       throw new Error(
-        `--grant-admin needs an auth user UUID; the project has ${all.rowCount} users:\n` +
+        `--grant needs an auth user UUID or email; the project has ${all.rowCount} users:\n` +
           all.rows.map((r) => `  ${r.id}  ${r.email}`).join('\n'),
       )
     }
@@ -276,9 +301,9 @@ async function grantAdmin(db, userId, displayName) {
     )
     await db.query(
       `insert into user_roles (user_id, role_id)
-       select $1, id from roles where code = 'SUPER_ADMIN'
+       select $1, id from roles where code = $2
        on conflict do nothing`,
-      [userId],
+      [userId, roleCode],
     )
     await db.query('commit')
   } catch (error) {
@@ -294,7 +319,8 @@ async function grantAdmin(db, userId, displayName) {
       where pr.id = $1 order by p.code`,
     [userId],
   )
-  console.log(`\nGranted. ${check.rowCount} permissions now held by ${displayName}.`)
+  console.log(`\nGranted ${roleCode}. ${check.rowCount} permissions now held by ${displayName}:`)
+  console.log('  ' + check.rows.map((r) => r.code).join(', '))
 }
 
 /**
@@ -668,12 +694,26 @@ async function main() {
       return
     }
 
-    const grantIndex = args.indexOf('--grant-admin')
-    if (grantIndex !== -1) {
-      const next = args[grantIndex + 1]
+    // --grant-admin [user] "Name"        - SUPER_ADMIN, kept for existing use
+    // --grant ROLE <uuid|email> "Name"   - any seeded role
+    const adminIndex = args.indexOf('--grant-admin')
+    if (adminIndex !== -1) {
+      const next = args[adminIndex + 1]
       const userId = next && !next.startsWith('--') && next.includes('-') ? next : null
-      const displayName = args[grantIndex + (userId ? 2 : 1)] ?? 'Administrator'
-      await grantAdmin(db, userId, displayName)
+      const displayName = args[adminIndex + (userId ? 2 : 1)] ?? 'Administrator'
+      await grantRole(db, userId, displayName, 'SUPER_ADMIN')
+      return
+    }
+
+    const grantIndex = args.indexOf('--grant')
+    if (grantIndex !== -1) {
+      const roleCode = (args[grantIndex + 1] ?? '').toUpperCase()
+      const who = args[grantIndex + 2] ?? null
+      const displayName = args[grantIndex + 3] ?? who ?? 'User'
+      if (!roleCode || !who) {
+        throw new Error('Usage: --grant ROLE <uuid|email> "Display Name"')
+      }
+      await grantRole(db, who, displayName, roleCode)
       return
     }
 

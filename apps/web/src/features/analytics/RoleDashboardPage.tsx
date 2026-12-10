@@ -18,6 +18,7 @@ import {
   Clock3,
   Table2,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -158,6 +159,9 @@ export function RoleDashboardPage() {
   const [person, setPerson] = useState<Member | null>(null)
   const [showTables, setShowTables] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
+  /** Set by clicking a bar in the breakdown chart. Narrows the people list to
+   *  one Door or one department. */
+  const [placeFilter, setPlaceFilter] = useState<string | null>(null)
 
   const rpc = <T,>(fn: string, args: Record<string, unknown>) => async () => {
     const { data, error } = await supabase.rpc(fn, args)
@@ -177,6 +181,13 @@ export function RoleDashboardPage() {
     queryKey: ['punch-roles', range, timeArgs],
     queryFn: rpc<Role[]>('get_punch_roles', { p_from: range.from, p_to: range.to, ...timeArgs }),
   })
+
+  /** The role card was counted under whatever filters were set when it was
+   *  clicked. Clicking an hour changes those filters, so the tiles read from
+   *  the current query rather than from the card that opened the view. */
+  const liveRole = role
+    ? ((roles.data ?? []).find((r) => roleKey(r) === roleKey(role)) ?? { ...role, punches: 0, people: 0, days: 0 })
+    : null
 
   const roleArgs = {
     p_from: range.from,
@@ -264,13 +275,20 @@ export function RoleDashboardPage() {
 
   const filteredMembers = useMemo(() => {
     const term = memberSearch.trim().toLowerCase()
-    if (!term) return members.data ?? []
-    return (members.data ?? []).filter(
+    let rows = members.data ?? []
+    if (placeFilter) {
+      // The members RPC returns each person's departments as one joined string,
+      // so this narrows what was already fetched. A Door is not in that string,
+      // so a Door click filters nothing here and the chip says what it did.
+      rows = rows.filter((m) => (m.departments ?? '').includes(placeFilter))
+    }
+    if (!term) return rows
+    return rows.filter(
       (m) =>
         m.identifier.toLowerCase().includes(term) ||
         (m.employee_name ?? '').toLowerCase().includes(term),
     )
-  }, [members.data, memberSearch])
+  }, [members.data, memberSearch, placeFilter])
 
   const personPlot = useMemo(() => {
     const dates = [...new Set((personPunches.data ?? []).map((p) => p.punch_date))].sort()
@@ -309,7 +327,12 @@ export function RoleDashboardPage() {
           {role && (
             <button
               type="button"
-              onClick={() => { setRole(null); setPerson(null); setMemberSearch('') }}
+              onClick={() => {
+              setRole(null)
+              setPerson(null)
+              setMemberSearch('')
+              setPlaceFilter(null)
+            }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm text-slate-600 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)] hover:text-slate-900"
             >
               <ArrowLeft className="size-4" />
@@ -379,13 +402,13 @@ export function RoleDashboardPage() {
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Tile
               label="Punch rows"
-              value={formatCount(Number(role.punches))}
+              value={formatCount(Number(liveRole?.punches ?? 0))}
               note="Not a meal count"
               icon={Table2}
             />
             <Tile
               label="People"
-              value={formatCount(Number(role.people))}
+              value={formatCount(Number(liveRole?.people ?? 0))}
               note="Distinct employee codes"
               icon={Users}
             />
@@ -398,8 +421,8 @@ export function RoleDashboardPage() {
             <Tile
               label="Punches per person"
               value={
-                Number(role.people) > 0
-                  ? (Number(role.punches) / Number(role.people)).toFixed(1)
+                Number(liveRole?.people ?? 0) > 0
+                  ? (Number(liveRole!.punches) / Number(liveRole!.people)).toFixed(1)
                   : '—'
               }
               note="Over the whole range"
@@ -410,7 +433,7 @@ export function RoleDashboardPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartCard
               title="When this role punches"
-              subtitle="Punch rows by hour of day, Asia/Kolkata"
+              subtitle="Punch rows by hour of day, Asia/Kolkata. Click an hour to narrow the page to it."
               empty={trend.data?.length === 0 ? 'No punch times in this range.' : undefined}
             >
               <ResponsiveContainer width="100%" height={240}>
@@ -428,6 +451,15 @@ export function RoleDashboardPage() {
                     fill={VIZ.series[0]}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={18}
+                    cursor="pointer"
+                    onClick={(bar) => {
+                      // Recharts types the datum loosely; the row shape is ours.
+                      const hour = (bar as unknown as { hour?: number })?.hour
+                      if (typeof hour !== 'number') return
+                      const hh = String(hour).padStart(2, '0')
+                      setTimeWindow({ from: `${hh}:00`, to: `${hh}:59` })
+                      setPerson(null)
+                    }}
                     {...motion}
                   >
                     {/* Selective labels: only the peaks, never a number on every bar. */}
@@ -485,6 +517,13 @@ export function RoleDashboardPage() {
                     fill={VIZ.series[0]}
                     radius={[0, 4, 4, 0]}
                     maxBarSize={16}
+                    cursor="pointer"
+                    onClick={(bar) => {
+                      const name = (bar as unknown as { name?: string })?.name
+                      if (!name) return
+                      setPlaceFilter((current) => (current === name ? null : name))
+                      setPerson(null)
+                    }}
                     {...motionLate}
                   >
                     <LabelList
@@ -504,16 +543,41 @@ export function RoleDashboardPage() {
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">People in this role</h3>
                 <p className="text-xs text-slate-500">
-                  Select someone to see every punch they made.
+                  Select someone to see every punch they made. Clicking a bar above narrows this
+                  list.
                 </p>
               </div>
-              <input
-                type="search"
-                value={memberSearch}
-                placeholder="Search code or name"
-                onChange={(e) => setMemberSearch(e.target.value)}
-                className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                {/* A narrowing you cannot see is a narrowing you cannot undo,
+                    so each chart click leaves a chip here that clears it. */}
+                {timeActive && (
+                  <button
+                    type="button"
+                    onClick={() => setTimeWindow(NO_TIME_WINDOW)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-2.5 py-1 text-xs font-medium text-accent-700"
+                  >
+                    {to12Hour(timeWindow.from)}–{to12Hour(timeWindow.to)}
+                    <X className="size-3" aria-hidden />
+                  </button>
+                )}
+                {placeFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setPlaceFilter(null)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-2.5 py-1 text-xs font-medium text-accent-700"
+                  >
+                    {placeFilter}
+                    <X className="size-3" aria-hidden />
+                  </button>
+                )}
+                <input
+                  type="search"
+                  value={memberSearch}
+                  placeholder="Search code or name"
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                />
+              </div>
             </div>
             <div className="max-h-[28rem] overflow-y-auto">
               <table className="w-full text-left text-sm">

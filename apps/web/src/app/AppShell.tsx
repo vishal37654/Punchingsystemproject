@@ -111,8 +111,6 @@ export function AppShell() {
       <aside className="hidden border-r border-slate-200 bg-white lg:flex lg:flex-col">
         <div className="px-5 py-5">
           <Brand />
-          <p className="mt-3 text-sm font-semibold text-slate-900">Canteen Punching</p>
-          <p className="text-xs text-slate-500">Punch analytics</p>
         </div>
         <nav aria-label="Main" className="flex-1 space-y-1.5 px-3">
           <NavItems items={visible} />
