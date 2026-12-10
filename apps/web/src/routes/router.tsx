@@ -15,7 +15,6 @@ const pending: { path: string; permission: Permission; milestone: string }[] = [
   { path: 'analytics/departments', permission: 'analytics.view', milestone: 'Milestone 4' },
   { path: 'analytics/contractors', permission: 'analytics.view', milestone: 'Milestone 4' },
   { path: 'analytics/canteens', permission: 'analytics.view', milestone: 'Milestone 4' },
-  { path: 'analytics/employees', permission: 'employee.view', milestone: 'Milestone 4' },
   { path: 'duplicates', permission: 'duplicates.review', milestone: 'Milestone 4' },
   { path: 'reports', permission: 'reports.view', milestone: 'Milestone 4' },
   { path: 'imports', permission: 'imports.view', milestone: 'Milestone 2' },
@@ -37,6 +36,19 @@ export const router = createBrowserRouter([
           {
             element: <RequirePermission permission="dashboard.view" />,
             children: [{ index: true, element: <OverviewPage /> }],
+          },
+          {
+            element: <RequirePermission permission="analytics.view" />,
+            // Lazy: the charting library is most of this chunk and the page
+            // is not on the first screen.
+            children: [
+              {
+                path: 'analytics/employees',
+                lazy: async () => ({
+                  Component: (await import('@/features/analytics/RoleDashboardPage')).RoleDashboardPage,
+                }),
+              },
+            ],
           },
           {
             element: <RequirePermission permission="mappings.manage" />,

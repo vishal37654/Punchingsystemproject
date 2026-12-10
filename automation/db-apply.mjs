@@ -519,12 +519,31 @@ async function smoke(db) {
  * whether any source column could be carrying an in/out marker.
  */
 async function profile(db) {
+  // Run as the administrator, not as the database owner: the analytics RPCs
+  // check permissions, and reading them as a superuser would prove nothing
+  // about what the app can actually see.
+  const user = await db.query('select id from auth.users order by created_at limit 1')
+  await db.query('begin')
+  await db.query('set local role authenticated')
+  await db.query(`select set_config('request.jwt.claims', $1, true)`,
+    [JSON.stringify({ sub: user.rows[0].id, role: 'authenticated' })])
+
   const show = async (title, sql) => {
     const r = await db.query(sql)
     console.log(`\n${title}`)
     for (const row of r.rows) console.log('  ' + Object.values(row).map(String).join('  '))
     if (r.rowCount === 0) console.log('  (none)')
   }
+
+  await show('roles (get_punch_roles)', `
+    select * from get_punch_roles('2026-11-01', '2026-12-31')`)
+
+  await show('top members of the EXECUTIVE role', `
+    select identifier, employee_name, departments, punches, days, first_punch, last_punch
+    from get_role_members('2026-11-01', '2026-12-31', 'EXECUTIVE', null) limit 5`)
+
+  await show('CONTRACT doors for Third Party Contract Labour', `
+    select * from get_role_doors('2026-11-01', '2026-12-31', 'CONTRACT', 'Third Party Contract Labour')`)
 
   await show('punches per employee-day', `
     select source_sheet, punches_in_day, count(*)::int as employee_days
@@ -558,12 +577,22 @@ async function profile(db) {
     union all select 'version', count(version)::int,
            count(distinct version)::int from executive_punch_raw`)
 
+  await show('CONTRACT category values', `
+    select coalesce(category, '(null)') as category, count(*)::int as punches
+    from contract_punch_raw group by 1 order by 2 desc`)
+
+  await show('EXECUTIVE dept_code values', `
+    select coalesce(dept_code, '(null)') as dept_code, count(*)::int as punches
+    from executive_punch_raw group by 1 order by 2 desc limit 15`)
+
   await show('CONTRACT door values', `
     select door, count(*)::int as punches from contract_punch_raw group by 1 order by 2 desc`)
 
   await show('EXECUTIVE punch_type_description values', `
     select coalesce(punch_type_description, '(null)') as value, count(*)::int
     from executive_punch_raw group by 1 order by 2 desc limit 10`)
+
+  await db.query('rollback')
 
   // An in/out pair would show as two punches close together. Meals would be
   // hours apart.

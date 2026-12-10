@@ -22,7 +22,7 @@ export const ALL_NAV_ITEMS: NavItem[] = [
   { path: '/analytics/departments', label: 'Department Analytics', permission: 'analytics.view' },
   { path: '/analytics/contractors', label: 'Contractor Analytics', permission: 'analytics.view' },
   { path: '/analytics/canteens', label: 'Canteen Analytics', permission: 'analytics.view' },
-  { path: '/analytics/employees', label: 'Employee Analytics', permission: 'employee.view' },
+  { path: '/analytics/employees', label: 'Role Dashboard', permission: 'analytics.view', primary: true, built: true },
   { path: '/punches', label: 'Punch Explorer', permission: 'punch.view', primary: true, built: true },
   { path: '/duplicates', label: 'Duplicate Review', permission: 'duplicates.review' },
   { path: '/reports', label: 'Custom Reports', permission: 'reports.view' },
