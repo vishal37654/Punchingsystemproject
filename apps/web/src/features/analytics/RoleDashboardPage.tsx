@@ -16,6 +16,7 @@ import {
   CalendarRange,
   ChevronRight,
   Clock3,
+  Info,
   Table2,
   Users,
   X,
@@ -203,9 +204,10 @@ export function RoleDashboardPage() {
     queryFn: rpc<Member[]>('get_role_members', roleArgs),
   })
 
+  // Runs with p_sheet null before a role is picked, which is every role at
+  // once - so the landing view has the same hour chart as a role view.
   const trend = useQuery({
     queryKey: ['punch-trend', roleArgs],
-    enabled: Boolean(role),
     queryFn: rpc<TrendRow[]>('get_punch_trend', roleArgs),
   })
 
@@ -311,16 +313,51 @@ export function RoleDashboardPage() {
 
   const personDates = personPlot[0]?.dates ?? []
 
+  /** Totals across every role in scope, for the strip above the cards. */
+  const totals = useMemo(() => {
+    const rows = roles.data ?? []
+    return {
+      punches: rows.reduce((sum, r) => sum + Number(r.punches), 0),
+      // People cannot be summed across roles without double counting anyone
+      // who appears in two, so this is the largest role, not a total.
+      biggest: rows.reduce<Role | null>(
+        (best, r) => (!best || Number(r.punches) > Number(best.punches) ? r : best),
+        null,
+      ),
+      roles: rows.length,
+      days: Math.max(0, ...rows.map((r) => Number(r.days))),
+    }
+  }, [roles.data])
+
+  const roleBars = useMemo(
+    () =>
+      (roles.data ?? []).map((r) => ({
+        name: roleLabel(r),
+        punches: Number(r.punches),
+      })),
+    [roles.data],
+  )
+
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Role dashboard</h1>
-          <p className="text-sm text-slate-500">
-            {role ? roleLabel(role) : 'All roles'} · {formatCivilRange(range.from, range.to)}
-            {timeActive && ` · ${to12Hour(timeWindow.from)}–${to12Hour(timeWindow.to)}`}
-            {person && ` · ${person.employee_name ?? person.identifier}`}
-          </p>
+          <nav aria-label="Scope" className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+            <span className="text-slate-500">{role ? roleLabel(role) : 'All roles'}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span className="text-slate-500">{formatCivilRange(range.from, range.to)}</span>
+            {timeActive && (
+              <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700">
+                {to12Hour(timeWindow.from)}–{to12Hour(timeWindow.to)}
+              </span>
+            )}
+            {person && (
+              <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700">
+                {person.employee_name ?? person.identifier}
+              </span>
+            )}
+          </nav>
         </div>
         {/* One scope control for the page: no chart carries its own. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -364,36 +401,176 @@ export function RoleDashboardPage() {
 
       {/* Level 1 — roles. Each card is the filter and the figure at once. */}
       {!role && (
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {roles.isPending && <p className="text-sm text-slate-500">Loading roles…</p>}
-          {roles.data?.length === 0 && (
-            <p className="text-sm text-slate-500">No punches in this date range.</p>
-          )}
-          {roles.data?.map((r) => (
-            <button
-              key={roleKey(r)}
-              type="button"
-              onClick={() => setRole(r)}
-              className="group card p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgb(15_23_42/0.3)]"
+        <>
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Tile
+              label="Punch rows"
+              value={formatCount(totals.punches)}
+              note="Across every role in scope"
+              icon={Table2}
+            />
+            <Tile label="Roles" value={String(totals.roles)} note="In this date range" icon={Users} />
+            <Tile
+              label="Busiest hour"
+              value={busiestHour && busiestHour.punches > 0 ? `${busiestHour.label}:00` : '—'}
+              note={busiestHour ? `${formatCount(busiestHour.punches)} punches` : undefined}
+              icon={Clock3}
+            />
+            <Tile
+              label="Days with punches"
+              value={String(totals.days)}
+              note="Dates present in the data"
+              icon={CalendarRange}
+            />
+          </section>
+
+          <h2 className="section-title">
+            <span className="h-3.5 w-1 rounded-full bg-accent-600" aria-hidden />
+            Roles
+          </h2>
+
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {roles.isPending && <p className="text-sm text-slate-500">Loading roles…</p>}
+            {roles.data?.length === 0 && (
+              <p className="text-sm text-slate-500">No punches in this date range.</p>
+            )}
+            {roles.data?.map((r, rank) => {
+              const punches = Number(r.punches)
+              const share = totals.punches > 0 ? punches / totals.punches : 0
+              return (
+                <button
+                  key={roleKey(r)}
+                  type="button"
+                  onClick={() => setRole(r)}
+                  className="group card p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgb(15_23_42/0.3)]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-50 text-sm font-bold text-accent-700">
+                        {rank + 1}
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold leading-snug text-slate-900">
+                          {roleLabel(r)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                          {r.source_sheet}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-accent-600" />
+                  </div>
+
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <span className="text-3xl font-bold text-slate-900">
+                      {formatCount(punches)}
+                    </span>
+                    <span className="text-xs text-slate-500">punch rows</span>
+                  </div>
+
+                  {/* Share of the scope, drawn as well as written: the bar
+                      makes four cards comparable at a glance, and the number
+                      beside it means the bar never has to be measured. */}
+                  <div className="mt-3">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-accent-600 transition-[width] duration-700"
+                        style={{ width: `${Math.max(share * 100, 1.5)}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      {(share * 100).toFixed(share < 0.1 ? 1 : 0)}% of punch rows in scope
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3 text-[11px]">
+                    <span className="rounded-md bg-slate-50 px-2 py-1 text-slate-600">
+                      {formatCount(Number(r.people))} people
+                    </span>
+                    <span className="rounded-md bg-slate-50 px-2 py-1 text-slate-600">
+                      {formatCount(Number(r.days))} days
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </section>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ChartCard
+              title="Punch rows by role"
+              subtitle="The same four numbers, side by side instead of in separate cards."
+              empty={roleBars.length === 0 ? 'No punches in this range.' : undefined}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{roleLabel(r)}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{r.source_sheet}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-600" />
-              </div>
-              <p className="mt-3 text-3xl font-semibold text-slate-900">
-                {formatCount(Number(r.punches))}
-              </p>
-              <p className="text-xs text-slate-500">punch rows</p>
-              <div className="mt-3 flex gap-4 border-t border-slate-100 pt-2 text-xs text-slate-600">
-                <span>{formatCount(Number(r.people))} people</span>
-                <span>{formatCount(Number(r.days))} days</span>
-              </div>
-            </button>
-          ))}
-        </section>
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart
+                  layout="vertical"
+                  data={roleBars}
+                  margin={{ top: 4, right: 44, left: 8, bottom: 0 }}
+                >
+                  <CartesianGrid horizontal={false} stroke={VIZ.grid} />
+                  <XAxis type="number" allowDecimals={false} {...axisProps} />
+                  <YAxis type="category" dataKey="name" width={150} {...axisProps} />
+                  <Tooltip
+                    {...tooltipStyle}
+                    formatter={(value) =>
+                      [formatCount(Number(value)), 'punch rows'] as [string, string]
+                    }
+                  />
+                  <Bar
+                    dataKey="punches"
+                    fill={VIZ.series[0]}
+                    radius={[0, 4, 4, 0]}
+                    maxBarSize={18}
+                    {...motion}
+                  >
+                    <LabelList
+                      dataKey="punches"
+                      position="right"
+                      fontSize={10}
+                      fill={VIZ.inkMuted}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+
+            <ChartCard
+              title="When everyone punches"
+              subtitle="Punch rows by hour of day, every role. Click an hour to narrow the page to it."
+              empty={trend.data?.length === 0 ? 'No punch times in this range.' : undefined}
+            >
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={hourly} margin={{ top: 16, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke={VIZ.grid} />
+                  <XAxis dataKey="label" interval={1} {...axisProps} />
+                  <YAxis allowDecimals={false} {...axisProps} />
+                  <Tooltip
+                    {...tooltipStyle}
+                    formatter={(value) =>
+                      [formatCount(Number(value)), 'punch rows'] as [string, string]
+                    }
+                    labelFormatter={(label) => `${String(label)}:00–${String(label)}:59`}
+                  />
+                  <Bar
+                    dataKey="punches"
+                    fill={VIZ.series[0]}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={16}
+                    cursor="pointer"
+                    onClick={(bar) => {
+                      const hour = (bar as unknown as { hour?: number })?.hour
+                      if (typeof hour !== 'number') return
+                      const hh = String(hour).padStart(2, '0')
+                      setTimeWindow({ from: `${hh}:00`, to: `${hh}:59` })
+                    }}
+                    {...motionLate}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+        </>
       )}
 
       {/* Level 2 — one role. */}
@@ -737,11 +914,17 @@ export function RoleDashboardPage() {
         </>
       )}
 
-      <p className="text-xs text-slate-500">
-        Counts are punch rows for the selected scope. A punch is not a meal and a row is not a
-        person. Times are Asia/Kolkata as recorded in the source; the meaning of the time field is
-        still unconfirmed, so no duration or first/last-punch rule is derived from it.
-      </p>
+      {/* Not a disclaimer in grey fine print: these three sentences are the
+          difference between reading these numbers correctly and not. */}
+      <aside className="card flex gap-3 p-4">
+        <Info className="mt-0.5 size-4 shrink-0 text-accent-600" aria-hidden />
+        <p className="text-xs leading-relaxed text-slate-600">
+          Counts are punch rows for the selected scope. <strong>A punch is not a meal</strong> and a
+          row is not a person. Times are Asia/Kolkata as recorded in the source; the meaning of the
+          time field is still unconfirmed, so no duration or first/last-punch rule is derived from
+          it.
+        </p>
+      </aside>
     </div>
   )
 }

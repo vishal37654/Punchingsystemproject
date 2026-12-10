@@ -26,9 +26,9 @@ import { NAV_ITEMS, type NavItem } from './navigation'
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
-    'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition',
+    'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
     isActive
-      ? 'bg-accent-600 font-semibold text-white shadow-[0_6px_16px_-6px_rgb(11_95_212/0.7)]'
+      ? 'bg-accent-600 text-white shadow-[0_6px_16px_-6px_rgb(11_95_212/0.7)]'
       : 'text-slate-600 hover:bg-accent-50 hover:text-accent-700',
   )
 }
@@ -109,10 +109,13 @@ export function AppShell() {
     <div className="min-h-dvh bg-shell lg:grid lg:grid-cols-[16.5rem_1fr]">
       {/* Desktop rail */}
       <aside className="hidden border-r border-slate-200 bg-white lg:flex lg:flex-col">
-        <div className="px-5 py-5">
+        <div className="border-b border-slate-100 px-5 py-5">
           <Brand />
         </div>
-        <nav aria-label="Main" className="flex-1 space-y-1.5 px-3">
+        <nav aria-label="Main" className="flex-1 space-y-1 px-3">
+          <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+            Menu
+          </p>
           <NavItems items={visible} />
         </nav>
         <div className="space-y-2 border-t border-slate-200 px-3 py-4">
