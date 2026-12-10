@@ -14,27 +14,40 @@
  * control.
  */
 
-import { Menu, Moon, Sun, X } from 'lucide-react'
-import { useState } from 'react'
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { Logo } from '@/components/Logo'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { AccountMenu } from './AccountMenu'
-import { setTheme, useTheme } from '@/lib/theme'
+import { ThemeSwitch } from './ThemeSwitch'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS, type NavItem } from './navigation'
 
-function navClass({ isActive }: { isActive: boolean }) {
+/** Remembering the rail is a convenience; a storage failure must not stop
+ *  the app from rendering, so every access is guarded. */
+const RAIL_KEY = 'canteen.rail'
+
+function navClass(isActive: boolean, collapsed?: boolean) {
   return cn(
-    'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+    'flex items-center gap-3 rounded-xl py-2.5 text-sm font-medium transition',
+    collapsed ? 'justify-center px-2' : 'px-3',
     isActive
       ? 'bg-accent-600 text-white shadow-[0_6px_16px_-6px_rgb(11_95_212/0.7)]'
       : 'text-slate-600 hover:bg-accent-50 hover:text-accent-700',
   )
 }
 
-function NavItems({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+function NavItems({
+  items,
+  onNavigate,
+  collapsed,
+}: {
+  items: NavItem[]
+  onNavigate?: () => void
+  collapsed?: boolean
+}) {
   return (
     <>
       {items.map((item) => {
@@ -45,40 +58,19 @@ function NavItems({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
             to={item.path}
             end={item.path === '/'}
             onClick={onNavigate}
-            className={navClass}
+            // The label is the accessible name whenever it is on screen; when
+            // the rail is collapsed it stays in the DOM for screen readers and
+            // the title carries it for the mouse, so an icon is never the only
+            // thing naming a destination.
+            title={collapsed ? item.label : undefined}
+            className={({ isActive }) => navClass(isActive, collapsed)}
           >
             {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
-            {item.label}
+            <span className={cn(collapsed && 'sr-only')}>{item.label}</span>
           </NavLink>
         )
       })}
     </>
-  )
-}
-
-/** A switch, labelled by what it will do, not by what is on. The icon alone
- *  is ambiguous in both states; the title and the accessible name say it. */
-function ThemeToggle({ className }: { className?: string }) {
-  const theme = useTheme()
-  const next = theme === 'dark' ? 'light' : 'dark'
-  return (
-    <button
-      type="button"
-      onClick={() => setTheme(next)}
-      title={`Switch to ${next} mode`}
-      aria-label={`Switch to ${next} mode`}
-      className={cn(
-        'inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition',
-        className,
-      )}
-    >
-      {theme === 'dark' ? (
-        <Sun className="size-4" aria-hidden />
-      ) : (
-        <Moon className="size-4" aria-hidden />
-      )}
-      <span className="capitalize">{next} mode</span>
-    </button>
   )
 }
 
@@ -102,26 +94,45 @@ function Brand({ compact }: { compact?: boolean }) {
 export function AppShell() {
   const { permissions } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(RAIL_KEY) === 'collapsed'
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? 'collapsed' : 'open')
+    } catch {
+      // Not remembered across visits; still applied for this one.
+    }
+  }, [collapsed])
 
   const visible = NAV_ITEMS.filter((item) => permissions.has(item.permission))
   const primary = visible.filter((item) => item.primary).slice(0, 4)
 
   return (
-    <div className="min-h-dvh bg-shell lg:grid lg:grid-cols-[16.5rem_1fr]">
+    <div
+      className={cn(
+        'min-h-dvh bg-shell lg:grid',
+        collapsed ? 'lg:grid-cols-[4.75rem_1fr]' : 'lg:grid-cols-[16.5rem_1fr]',
+      )}
+    >
       {/* Desktop rail */}
       <aside className="hidden border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-        <div className="border-b border-slate-100 px-5 py-5">
-          <Brand />
+        <div className={cn('border-b border-slate-100 py-5', collapsed ? 'px-2' : 'px-5')}>
+          <Brand compact={collapsed} />
         </div>
-        <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3">
-          <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-            Menu
-          </p>
-          <NavItems items={visible} />
+        <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 pt-2">
+          {!collapsed && (
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              Menu
+            </p>
+          )}
+          <NavItems items={visible} collapsed={collapsed} />
         </nav>
-        <div className="shrink-0 border-t border-slate-200 p-3">
-          <ThemeToggle className="w-full text-slate-600 hover:bg-accent-50 hover:text-accent-700" />
-        </div>
       </aside>
 
       <div className="flex min-h-dvh flex-col">
@@ -137,10 +148,25 @@ export function AppShell() {
           >
             <Menu className="size-5" aria-hidden />
           </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+            aria-pressed={collapsed}
+            title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+            className="hidden rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-slate-800 lg:block"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="size-5" aria-hidden />
+            ) : (
+              <PanelLeftClose className="size-5" aria-hidden />
+            )}
+          </button>
           <span className="lg:hidden">
             <Brand compact />
           </span>
           <span className="ml-auto" />
+          <ThemeSwitch />
           <AccountMenu />
         </header>
 

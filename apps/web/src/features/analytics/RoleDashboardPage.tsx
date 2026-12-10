@@ -40,10 +40,12 @@ import {
 import { DateRangePicker, type CivilRange } from '@/components/DateRangePicker'
 import {
   NO_TIME_WINDOW,
+  formatCivilDMY,
   formatCivilRange,
   isTimeWindowSet,
   to12Hour,
   toCivil,
+  toHHmm,
   type TimeWindow,
 } from '@/lib/civil'
 import { roleKey, roleLabel } from '@/lib/roles'
@@ -113,6 +115,58 @@ function Tile({
         </span>
       )}
     </div>
+  )
+}
+
+/** Initials from the name the import recorded; the identifier when there is
+ *  no name. Never a photo: this layer holds no pictures of anyone. */
+function initialsOf(text: string) {
+  const parts = text.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
+  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase()
+}
+
+/** The person this level is about, stated once at the top so no tile has to
+ *  spend its number on a name. */
+function PersonHeader({
+  name,
+  identifier,
+  role,
+  scope,
+}: {
+  name: string
+  identifier: string
+  role: string
+  scope: string
+}) {
+  return (
+    <section className="card flex flex-wrap items-center gap-4 p-5">
+      <span
+        aria-hidden
+        className="grid size-14 shrink-0 place-items-center rounded-2xl bg-accent-600 text-lg font-bold text-white"
+      >
+        {initialsOf(name)}
+      </span>
+      <div className="min-w-0">
+        <h2 className="truncate text-xl font-bold tracking-tight text-slate-900">{name}</h2>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+            {identifier}
+          </span>
+          <span className="text-slate-300" aria-hidden>
+            ·
+          </span>
+          <span>{role}</span>
+        </p>
+      </div>
+      <dl className="ml-auto">
+        <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          In scope
+        </dt>
+        <dd className="text-sm font-semibold text-slate-900">{scope}</dd>
+      </dl>
+    </section>
   )
 }
 
@@ -321,6 +375,16 @@ export function RoleDashboardPage() {
   }, [personPunches.data])
 
   const personDates = personPlot[0]?.dates ?? []
+
+  /** A column of nothing but em dashes tells the reader less than its absence
+   *  does: the EXECUTIVES sheet carries neither department nor door. */
+  const personColumns = useMemo(() => {
+    const rows = personPunches.data ?? []
+    return {
+      department: rows.some((p) => (p.department_snapshot ?? '') !== ''),
+      door: rows.some((p) => (p.location_snapshot ?? '') !== ''),
+    }
+  }, [personPunches.data])
 
   /** Totals across every role in scope, for the strip above the cards. */
   const totals = useMemo(() => {
@@ -852,14 +916,41 @@ export function RoleDashboardPage() {
             Back to {roleLabel(role)}
           </button>
 
+          <PersonHeader
+            name={person.employee_name ?? person.identifier}
+            identifier={person.identifier}
+            role={roleLabel(role)}
+            scope={formatCivilRange(range.from, range.to)}
+          />
+
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Tile label="Employee" value={person.employee_name ?? person.identifier} note={person.identifier} />
-            <Tile label="Punch rows" value={formatCount(Number(person.punches))} note="Not a meal count" />
-            <Tile label="Days seen" value={formatCount(Number(person.days))} />
             <Tile
-              label="Earliest → latest"
-              value={`${person.first_punch?.slice(0, 5) ?? '—'} → ${person.last_punch?.slice(0, 5) ?? '—'}`}
-              note="Across the whole range"
+              label="Punch rows"
+              value={formatCount(Number(person.punches))}
+              note="Not a meal count"
+              icon={Table2}
+            />
+            <Tile
+              label="Days seen"
+              value={formatCount(Number(person.days))}
+              note="Days with at least one punch"
+              icon={CalendarRange}
+            />
+            <Tile
+              label="Rows per day"
+              value={
+                Number(person.days) > 0
+                  ? (Number(person.punches) / Number(person.days)).toFixed(1)
+                  : '—'
+              }
+              note="Average over the days seen"
+              icon={Users}
+            />
+            <Tile
+              label="Earliest / latest"
+              value={`${toHHmm(person.first_punch)} – ${toHHmm(person.last_punch)}`}
+              note="Clock times across the range"
+              icon={Clock3}
             />
           </section>
 
@@ -884,8 +975,11 @@ export function RoleDashboardPage() {
                   dataKey="y"
                   domain={[-0.5, personDates.length - 0.5]}
                   ticks={personDates.map((_, i) => i)}
-                  tickFormatter={(i: number) => personDates[i] ?? ''}
-                  width={92}
+                  tickFormatter={(i: number) => {
+                    const date = personDates[i]
+                    return date ? formatCivilDMY(date) : ''
+                  }}
+                  width={96}
                   {...axisProps}
                 />
                 <ZAxis range={[90, 90]} />
@@ -893,10 +987,13 @@ export function RoleDashboardPage() {
                   {...tooltipStyle}
                   cursor={{ strokeDasharray: '0', stroke: VIZ.grid }}
                   formatter={(_value, _name, item) => {
-                    const p = item.payload as { clock: string; where: string }
+                    const p = item.payload as { clock: string; where: string; date: string }
                     return [p.where ? `${p.clock} · ${p.where}` : p.clock, 'Punch']
                   }}
-                  labelFormatter={() => ''}
+                  labelFormatter={(_label, items) => {
+                    const p = items?.[0]?.payload as { date?: string } | undefined
+                    return p?.date ? formatCivilDMY(p.date) : ''
+                  }}
                 />
                 <Scatter data={personPlot} fill={VIZ.series[0]} {...motion}>
                   {personPlot.map((_, i) => (
@@ -907,30 +1004,60 @@ export function RoleDashboardPage() {
             </ResponsiveContainer>
           </ChartCard>
 
-          <div className="card">
-            <h3 className="border-b border-slate-200 p-4 text-sm font-semibold text-slate-900">
-              Every punch
-            </h3>
-            <table className="w-full text-left text-sm">
-              <thead className="bg-accent-600 text-xs font-semibold uppercase tracking-wide text-white">
-                <tr>
-                  <th className="px-4 py-2">Date</th>
-                  <th className="px-4 py-2">Time</th>
-                  <th className="px-4 py-2">Department</th>
-                  <th className="px-4 py-2">Door</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {personPunches.data?.map((p) => (
-                  <tr key={p.id}>
-                    <td className="px-4 py-2">{p.punch_date}</td>
-                    <td className="px-4 py-2 font-mono text-xs">{p.punch_time ?? '—'}</td>
-                    <td className="px-4 py-2">{p.department_snapshot ?? '—'}</td>
-                    <td className="px-4 py-2">{p.location_snapshot ?? '—'}</td>
+          <div className="card overflow-hidden">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <h3 className="text-sm font-semibold text-slate-900">Every punch</h3>
+              <p className="text-xs text-slate-500">
+                {formatCount(personPunches.data?.length ?? 0)} rows, as imported
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-accent-600 text-xs font-semibold uppercase tracking-wide text-white">
+                  <tr>
+                    <th scope="col" className="px-4 py-2.5">
+                      Date
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Time
+                    </th>
+                    {personColumns.department && (
+                      <th scope="col" className="px-4 py-2.5">
+                        Department
+                      </th>
+                    )}
+                    {personColumns.door && (
+                      <th scope="col" className="px-4 py-2.5">
+                        Door
+                      </th>
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {personPunches.data?.map((p, i) => (
+                    <tr key={p.id} className={i % 2 === 1 ? 'bg-slate-50/70' : undefined}>
+                      <td className="px-4 py-2.5 text-slate-700">{formatCivilDMY(p.punch_date)}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-slate-900">
+                        {toHHmm(p.punch_time)}
+                      </td>
+                      {personColumns.department && (
+                        <td className="px-4 py-2.5 text-slate-700">
+                          {p.department_snapshot ?? '—'}
+                        </td>
+                      )}
+                      {personColumns.door && (
+                        <td className="px-4 py-2.5 text-slate-700">{p.location_snapshot ?? '—'}</td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {personPunches.data?.length === 0 && (
+              <p className="px-4 py-10 text-center text-sm text-slate-500">
+                No punches for this person in the current scope.
+              </p>
+            )}
           </div>
         </>
       )}
