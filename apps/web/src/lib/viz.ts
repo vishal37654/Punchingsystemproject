@@ -10,6 +10,8 @@
  * alone carrying the value.
  */
 
+import { useSyncExternalStore } from 'react'
+
 import { useTheme } from './theme'
 
 
@@ -108,3 +110,37 @@ export const MEAL_WINDOWS = [
   { label: 'Midday', from: 11, to: 14 },
   { label: 'Evening', from: 18, to: 21 },
 ] as const
+
+/** True when the reader has asked the system for less motion. */
+function usePrefersReducedMotion() {
+  return useSyncExternalStore(
+    (listener) => {
+      const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+      media?.addEventListener('change', listener)
+      return () => media?.removeEventListener('change', listener)
+    },
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    () => false,
+  )
+}
+
+/**
+ * Chart entrance animation.
+ *
+ * Marks grow in rather than appearing finished, which shows the reader where
+ * the baseline is and which way the scale runs. `begin` staggers a second
+ * chart behind the first so a screenful does not all move at once.
+ *
+ * Switched off entirely under prefers-reduced-motion. Motion is decoration
+ * here - every value is readable the instant it lands - so honouring the
+ * setting costs the chart nothing.
+ */
+export function useChartMotion(begin = 0) {
+  const still = usePrefersReducedMotion()
+  return {
+    isAnimationActive: !still,
+    animationBegin: still ? 0 : begin,
+    animationDuration: still ? 0 : 900,
+    animationEasing: 'ease-out',
+  } as const
+}

@@ -331,13 +331,6 @@ export function PunchExplorerPage() {
           </div>
         </div>
       </section>
-
-      <p className="text-xs text-slate-500">
-        Columns hold the source text as it was on the day of import. Contractor and Door are stored
-        for CONTRACT LIST rows and are not shown here. Role is the workbook's own Category
-        wording. Search and paging run in the database, so a match outside the current page is
-        still found.
-      </p>
     </div>
   )
 }

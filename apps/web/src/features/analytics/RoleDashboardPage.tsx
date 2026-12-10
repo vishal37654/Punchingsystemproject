@@ -54,6 +54,7 @@ import {
   minutesToClock,
   timeToMinutes,
   tooltipPropsFor,
+  useChartMotion,
   useViz,
 } from '@/lib/viz'
 
@@ -142,6 +143,10 @@ export function RoleDashboardPage() {
   const VIZ = useViz()
   const axisProps = axisPropsFor(VIZ)
   const tooltipStyle = tooltipPropsFor(VIZ)
+  // The second chart starts a beat behind the first, so a screenful of charts
+  // arrives in sequence rather than all moving at once.
+  const motion = useChartMotion()
+  const motionLate = useChartMotion(220)
 
   const [range, setRange] = useState<CivilRange>(() => {
     const start = new Date()
@@ -418,7 +423,13 @@ export function RoleDashboardPage() {
                     formatter={(value) => [formatCount(Number(value)), 'punch rows'] as [string, string]}
                     labelFormatter={(label) => `${String(label)}:00–${String(label)}:59`}
                   />
-                  <Bar dataKey="punches" fill={VIZ.series[0]} radius={[4, 4, 0, 0]} maxBarSize={18}>
+                  <Bar
+                    dataKey="punches"
+                    fill={VIZ.series[0]}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={18}
+                    {...motion}
+                  >
                     {/* Selective labels: only the peaks, never a number on every bar. */}
                     <LabelList
                       dataKey="punches"
@@ -469,7 +480,13 @@ export function RoleDashboardPage() {
                     {...tooltipStyle}
                     formatter={(value) => [formatCount(Number(value)), 'punch rows'] as [string, string]}
                   />
-                  <Bar dataKey="punches" fill={VIZ.series[0]} radius={[0, 4, 4, 0]} maxBarSize={16}>
+                  <Bar
+                    dataKey="punches"
+                    fill={VIZ.series[0]}
+                    radius={[0, 4, 4, 0]}
+                    maxBarSize={16}
+                    {...motionLate}
+                  >
                     <LabelList
                       dataKey="punches"
                       position="right"
@@ -619,7 +636,7 @@ export function RoleDashboardPage() {
                   }}
                   labelFormatter={() => ''}
                 />
-                <Scatter data={personPlot} fill={VIZ.series[0]}>
+                <Scatter data={personPlot} fill={VIZ.series[0]} {...motion}>
                   {personPlot.map((_, i) => (
                     <Cell key={i} stroke={VIZ.surface} strokeWidth={2} />
                   ))}
