@@ -5,14 +5,20 @@
  * narrow screen the panel drops away entirely and the form takes the page -
  * a decorative half-screen is the first thing to go when there is no room.
  *
- * The photograph is optional, like the logo: drop `login.jpg` into
- * `public/brand/` and it appears behind the gradient. With no file the panel
- * is the gradient alone, which is a finished design rather than a gap. No
- * artwork is invented here, and the mark is never recoloured - on a blue
- * panel it sits on its own white plate instead.
+ * The photograph comes from the database - app_branding.login_image, one row
+ * that anon may read because this screen runs before anyone has an identity.
+ * That is what makes it work on a deploy: brand/ is gitignored, so a clean
+ * checkout has no file, but every environment has the database. A file at
+ * /brand/login.jpg still wins when it is there, which keeps local work
+ * offline and instant.
+ *
+ * With neither, the panel is the gradient alone - a finished design rather
+ * than a gap. No artwork is invented here, and the mark is never recoloured;
+ * on a blue panel it sits on its own white plate instead.
  */
 
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { BarChart3, Eye, EyeOff, LineChart, Lock, LogIn, Mail, Utensils } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -20,6 +26,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Logo } from '@/components/Logo'
+import { supabase } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
 
 const schema = z.object({
@@ -35,17 +42,38 @@ const FEATURES = [
   { icon: LineChart, lines: ['Generate', 'reports'] },
 ]
 
-/** The optional panel photograph. Hidden the moment it fails to load, so a
- *  missing file costs nothing and leaves the gradient behind it. */
+/** The panel photograph: the local file first, then the row in the database,
+ *  then nothing. Each step is skipped the moment it fails to load, so a
+ *  missing file or an empty column costs a gradient and no error. */
 function PanelPhoto() {
-  const [failed, setFailed] = useState(false)
-  if (failed) return null
+  const [fileFailed, setFileFailed] = useState(false)
+
+  const stored = useQuery({
+    queryKey: ['branding'],
+    // Only asked for once the local file is known to be absent, and never
+    // refetched: a building does not change while you are signing in.
+    enabled: fileFailed,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('app_branding')
+        .select('login_image')
+        .maybeSingle()
+      if (error) throw error
+      return data?.login_image ?? null
+    },
+  })
+
+  const src = fileFailed ? stored.data : '/brand/login.jpg'
+  if (!src) return null
+
   return (
     <img
-      src="/brand/login.jpg"
+      src={src}
       alt=""
       aria-hidden
-      onError={() => setFailed(true)}
+      onError={() => setFileFailed(true)}
       className="absolute inset-0 size-full object-cover"
     />
   )

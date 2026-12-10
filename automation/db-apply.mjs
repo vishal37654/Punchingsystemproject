@@ -259,6 +259,47 @@ async function report(db) {
  *
  * The user is named by UUID or by email address. Email is what an owner knows.
  */
+/**
+ * Put the sign-in photograph in the database, where a deploy can reach it.
+ *
+ * The file is read, checked and stored as a data URL in app_branding. The size
+ * ceiling is here because every visit to the sign-in screen downloads this
+ * row: a 3 MB photograph would be paid for on every login, forever.
+ */
+const BRANDING_MAX_BYTES = 400 * 1024
+const BRANDING_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
+
+async function setLoginImage(db, file) {
+  if (file === 'none') {
+    await db.query('update public.app_branding set login_image = null, updated_at = now() where id')
+    console.log('\nSign-in photograph cleared; the panel falls back to the gradient.')
+    return
+  }
+
+  const type = BRANDING_TYPES[path.extname(file).toLowerCase()]
+  if (!type) throw new Error(`Not an image this accepts: ${file} (jpg, png or webp)`)
+
+  const bytes = fs.readFileSync(file)
+  if (bytes.length > BRANDING_MAX_BYTES) {
+    throw new Error(
+      `${(bytes.length / 1024).toFixed(0)} KB is over the ${BRANDING_MAX_BYTES / 1024} KB ceiling. ` +
+        'Resize or re-compress it: this is downloaded on every visit to the sign-in screen.',
+    )
+  }
+
+  const dataUrl = `data:${type};base64,${bytes.toString('base64')}`
+  const result = await db.query(
+    'update public.app_branding set login_image = $1, updated_at = now() where id returning octet_length(login_image) as stored',
+    [dataUrl],
+  )
+  if (result.rowCount === 0) throw new Error('app_branding has no row; apply migration 0017 first.')
+  console.log(
+    `\nStored ${(bytes.length / 1024).toFixed(0)} KB as ${type}` +
+      ` (${(result.rows[0].stored / 1024).toFixed(0)} KB as a data URL).`,
+  )
+  console.log('The sign-in screen reads it with the anon key; no file needs to ship with the build.')
+}
+
 async function grantRole(db, userId, displayName, roleCode = 'SUPER_ADMIN') {
   const valid = await db.query('select code from roles where code = $1', [roleCode])
   if (valid.rowCount === 0) {
@@ -360,6 +401,12 @@ async function verify(db) {
   await as('anon', null, 'anon reads permissions', 'select * from public.permissions')
   await as('anon', null, 'anon calls get_dashboard_summary',
     `select * from public.get_dashboard_summary('2026-12-01', '2026-12-31', null)`)
+  // The one table anon is meant to read, and the proof it still cannot write
+  // it. The label deliberately does not start with "anon": the summary below
+  // treats every anon row that returns data as a leak, and this one is not.
+  await as('anon', null, 'branding is public by design', 'select login_image from public.app_branding')
+  await as('anon', null, 'anon writes branding',
+    `update public.app_branding set login_image = 'data:image/png;base64,x' where id`)
 
   await as('authenticated', claims, 'admin reads own profile', 'select * from public.profiles')
   await as('authenticated', claims, 'admin reads permissions', 'select * from public.permissions')
@@ -712,6 +759,14 @@ async function main() {
 
     if (args.includes('--verify')) {
       await verify(db)
+      return
+    }
+
+    const imageIndex = args.indexOf('--set-login-image')
+    if (imageIndex !== -1) {
+      const file = args[imageIndex + 1]
+      if (!file) throw new Error('Usage: --set-login-image <file.jpg|none>')
+      await setLoginImage(db, file)
       return
     }
 

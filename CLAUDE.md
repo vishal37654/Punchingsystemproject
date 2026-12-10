@@ -27,7 +27,9 @@ never put its rows in a demo or a prompt. Use `test-fixtures/` — `generate.py`
 rebuilds those from synthetic people and mirrors every real-file quirk.
 
 The migrations **have been applied** to the live Supabase project and the
-access model was probed rather than assumed: `anon` is refused every table and
+access model was probed rather than assumed: `anon` is refused every table
+except `app_branding` (one row, the sign-in photograph, readable before anyone
+has an identity and writable only with `settings.manage`) and
 the dashboard RPC, a user with no profile sees zero punch rows, and an
 administrator can run an upload but cannot file a batch under another user or
 delete a punch row. `node automation/db-apply.mjs --verify` re-runs those
@@ -57,6 +59,7 @@ node automation/db-apply.mjs --check    # tables, RLS coverage, policy and seed 
 node automation/db-apply.mjs --verify   # impersonate anon/admin/stranger, prove RLS
 node automation/db-apply.mjs --smoke    # one import end to end, then roll back
 node automation/db-apply.mjs --grant-admin "Name"
+node automation/db-apply.mjs --set-login-image <file.jpg|none>   # sign-in photo
 ```
 
 Applied migrations are recorded in `app.schema_migrations`, so the apply is
