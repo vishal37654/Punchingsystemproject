@@ -103,9 +103,34 @@ node --test --test-name-pattern "leading zeros" automation/tests/normalize.test.
 
 ## Deployment
 
-Cloudflare Pages, build command `npm run build`, output directory
-`apps/web/dist`, SPA fallback to `index.html`. Set only the two public Supabase
-variables. See PRD §14 for the full checklist.
+The frontend is static files. There is no server to host: Supabase is the
+backend, and the browser talks to it directly. Any static host works, as long
+as it does three things.
+
+1. Build with `npm run build`, serve `apps/web/dist`.
+2. Serve `index.html` for any path it does not recognise, or every deep link
+   (`/punches`, a refresh on `/imports/upload`) returns 404. `_redirects`
+   covers Cloudflare Pages and Netlify; `vercel.json` covers Vercel.
+3. Set the two public variables at build time: `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_ANON_KEY`. They are public by design; RLS is the access
+   control. **The service-role key never goes in a frontend environment
+   variable.**
+
+| Host | Notes |
+| --- | --- |
+| **Cloudflare Pages** | The spec's choice (PRD §7). Free, custom domain, `_redirects` already in `apps/web/public/`. |
+| **Vercel** | Works as is with `vercel.json`. Check their terms before using the free Hobby plan for a company's internal system - it is for non-commercial use. |
+| **Netlify** | Same as Cloudflare: `_redirects` is read as written. |
+| **GitHub Pages** | Works, with two catches: it has no rewrite rules, so deep links need a `404.html` copy of `index.html`; and Pages from a private repository needs a paid plan. |
+
+Whichever host, the build happens on their machine from a clean checkout -
+which has no `apps/web/public/brand/` files, because that folder is gitignored.
+The sign-in photograph is fine: it comes from `app_branding` in the database.
+The **logo** does not - a clean build falls back to the plain wordmark. Either
+commit the artwork (the owner's call) or move it into `app_branding` the same
+way the photograph went.
+
+See PRD §14 for the full checklist.
 
 ## Data handling
 
