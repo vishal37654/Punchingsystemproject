@@ -1,10 +1,14 @@
 /**
- * A date field that opens a calendar popover, for a range.
+ * One field that opens a popover and holds the whole scope: which days, and
+ * optionally which hours of those days.
  *
  * Popover + Calendar, where Calendar is react-day-picker's DayPicker in
  * `mode="range"`: the two endpoints carry the range_start and range_end
  * modifiers and the tinted days between them are range_middle, so the shape of
  * the selection is visible rather than implied by two unrelated text fields.
+ * The time window lives in the same popover, under the calendar, because it is
+ * the same question - what am I looking at - and splitting it across two
+ * controls made the filter row read as two unrelated filters.
  *
  * Dates cross this boundary as `yyyy-mm-dd` strings and nothing else. See
  * lib/civil.ts for why: a Date parsed as UTC is a day early half the world
@@ -15,12 +19,22 @@
  * keys added here are Escape to close and Enter or Space to open.
  */
 
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { DayPicker, type DateRange } from 'react-day-picker'
 import 'react-day-picker/style.css'
 
-import { formatCivilRange, fromCivil, localeWeekStart, toCivil } from '@/lib/civil'
+import {
+  formatCivilRange,
+  fromCivil,
+  isTimeWindowSet,
+  localeWeekStart,
+  to12Hour,
+  toCivil,
+  type TimeWindow,
+} from '@/lib/civil'
+
+import { TimeWindowPicker } from './TimeWindowPicker'
 
 export type CivilRange = { from: string; to: string }
 
@@ -39,10 +53,15 @@ function shiftDays(days: number) {
 export function DateRangePicker({
   value,
   onChange,
-  label = 'Date range',
+  time,
+  onTimeChange,
+  label = 'Showing',
 }: {
   value: CivilRange
   onChange: (range: CivilRange) => void
+  /** Omit both to get a date-only picker. */
+  time?: TimeWindow
+  onTimeChange?: (window: TimeWindow) => void
   label?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -79,22 +98,24 @@ export function DateRangePicker({
   const selected: DateRange | undefined =
     draft ?? { from: fromCivil(value.from), to: fromCivil(value.to) }
 
-  /** A first click sets the start and leaves the range open; the second click
-   *  closes it. Only a complete range is reported upward, so no query runs
-   *  against a half-made selection. */
+  /** A first click sets the start and leaves the range open; the second
+   *  completes it. Only a complete range is reported upward, so no query runs
+   *  against a half-made selection.
+   *
+   *  The popover stays open afterwards: the hours below are part of the same
+   *  choice, and closing the moment the second day is clicked would snatch
+   *  them away mid-thought. Outside click, Escape or Done closes it. */
   const handleSelect = (range: DateRange | undefined) => {
     setDraft(range)
     if (range?.from && range.to) {
       onChange({ from: toCivil(range.from), to: toCivil(range.to) })
       setDraft(undefined)
-      setOpen(false)
     }
   }
 
   const applyPreset = (days: number) => {
     onChange({ from: shiftDays(days), to: toCivil(new Date()) })
     setDraft(undefined)
-    setOpen(false)
   }
 
   return (
@@ -111,7 +132,15 @@ export function DateRangePicker({
         className="mt-1 inline-flex min-w-56 items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-left text-sm text-slate-900 hover:border-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
         <CalendarDays className="h-4 w-4 shrink-0 text-slate-500" />
-        <span className="flex-1">{formatCivilRange(value.from, value.to)}</span>
+        <span className="flex-1">
+          {formatCivilRange(value.from, value.to)}
+          {time && isTimeWindowSet(time) && (
+            <span className="text-slate-500">
+              {' · '}
+              {to12Hour(time.from)}–{to12Hour(time.to)}
+            </span>
+          )}
+        </span>
       </button>
 
       {open && (
@@ -158,6 +187,23 @@ export function DateRangePicker({
             Click the first day, then the last. Arrow keys move by day, PageUp and
             PageDown by month.
           </p>
+
+          {time && onTimeChange && (
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <TimeWindowPicker value={time} onChange={onTimeChange} />
+            </div>
+          )}
+
+          <div className="mt-3 flex justify-end border-t border-slate-100 pt-2">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
+            >
+              <Check className="h-3.5 w-3.5" />
+              Done
+            </button>
+          </div>
         </div>
       )}
     </div>

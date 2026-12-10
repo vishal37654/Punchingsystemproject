@@ -29,7 +29,6 @@ import {
 } from 'recharts'
 
 import { DateRangePicker, type CivilRange } from '@/components/DateRangePicker'
-import { TimeWindowPicker } from '@/components/TimeWindowPicker'
 import {
   NO_TIME_WINDOW,
   formatCivilRange,
@@ -299,10 +298,8 @@ export function RoleDashboardPage() {
         <DateRangePicker
           value={range}
           onChange={(next) => { setRange(next); setPerson(null) }}
-        />
-        <TimeWindowPicker
-          value={timeWindow}
-          onChange={(next) => { setTimeWindow(next); setPerson(null) }}
+          time={timeWindow}
+          onTimeChange={(next) => { setTimeWindow(next); setPerson(null) }}
         />
         {role && (
           <button
