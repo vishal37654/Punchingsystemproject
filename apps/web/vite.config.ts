@@ -15,7 +15,9 @@ export default defineConfig({
         name: 'Canteen Punching Management System',
         short_name: 'Canteen Punching',
         description: 'Canteen punch analytics, imports and reporting',
-        theme_color: '#0f172a',
+        // The colour the phone paints around the app: the top bar's own blue,
+        // or the status bar sits in a slate that is nowhere else on screen.
+        theme_color: '#0a52ba',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
