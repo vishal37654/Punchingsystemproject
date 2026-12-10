@@ -106,11 +106,25 @@ describe('parseSourceTime', () => {
     assert.equal(N.parseSourceTime(0.5), '12:00:00')
   })
 
+  it('reads an ISO datetime, as a time-only Excel cell produces', () => {
+    // Excel stores a time-only cell on the 1899-12-30 epoch.
+    assert.equal(N.parseSourceTime('1899-12-30T02:42:00.000Z'), '02:42:00')
+    assert.equal(N.parseSourceTime('1899-12-30T14:05:30.000Z'), '14:05:30')
+    assert.equal(N.parseSourceTime('2026-12-08 09:05:00'), '09:05:00')
+  })
+
+  it('reads the clock digits without timezone conversion', () => {
+    // Converting through a Date would shift the wall-clock value the sheet holds.
+    assert.equal(N.parseSourceTime('1899-12-30T23:59:00.000Z'), '23:59:00')
+    assert.equal(N.parseSourceTime('1899-12-30T00:01:00.000Z'), '00:01:00')
+  })
+
   it('rejects out-of-range and unparseable values', () => {
     assert.equal(N.parseSourceTime('25:00'), null)
     assert.equal(N.parseSourceTime('09:75'), null)
     assert.equal(N.parseSourceTime('13:00 pm'), null)
     assert.equal(N.parseSourceTime('morning'), null)
+    assert.equal(N.parseSourceTime('1899-12-30T25:00:00.000Z'), null)
     assert.equal(N.parseSourceTime(null), null)
   })
 })

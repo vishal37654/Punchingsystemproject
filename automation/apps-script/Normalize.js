@@ -198,6 +198,20 @@ function parseSourceTime(value) {
   var text = String(value).trim().toLowerCase();
   if (text === '') return null;
 
+  // A time-only spreadsheet cell is stored as a datetime on the 1899-12-30
+  // epoch, so a reader that hands back ISO strings yields
+  // "1899-12-30T02:42:00.000Z" for a 02:42 punch. The clock digits are read
+  // straight out of the string: Excel holds wall-clock values with no timezone,
+  // and converting through a Date would shift them.
+  var isoDateTime = /^\d{4}-\d{2}-\d{2}[t ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(text);
+  if (isoDateTime) {
+    var isoHours = Number(isoDateTime[1]);
+    var isoMinutes = Number(isoDateTime[2]);
+    var isoSeconds = isoDateTime[3] ? Number(isoDateTime[3]) : 0;
+    if (isoHours > 23 || isoMinutes > 59 || isoSeconds > 59) return null;
+    return pad2(isoHours) + ':' + pad2(isoMinutes) + ':' + pad2(isoSeconds);
+  }
+
   var match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/.exec(text);
   if (!match) return null;
 

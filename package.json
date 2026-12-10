@@ -10,6 +10,10 @@
     "test": "npm run test:web && npm run test:automation",
     "test:web": "npm --prefix apps/web run test",
     "test:automation": "node --test automation/tests/normalize.test.mjs automation/tests/parse.test.mjs automation/tests/batch.test.mjs",
-    "fixtures": "python -I test-fixtures/generate.py"
+    "fixtures": "python -I test-fixtures/generate.py",
+    "inspect": "node automation/inspect-workbook.mjs"
+  },
+  "devDependencies": {
+    "exceljs": "^4.4.0"
   }
 }

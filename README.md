@@ -83,7 +83,15 @@ npm test                     # web + automation tests
 npm run test:web             # vitest
 npm run test:automation      # node --test on the normalization module
 npm run fixtures             # regenerate synthetic workbooks
+npm run inspect -- "CANTEEN PUNCHING DETAILS.xlsx"   # dry-run a workbook, no database
 ```
+
+`npm run inspect` puts a real workbook through the same parsing and payload
+rules the import uses and prints what would be written: per-sheet counts,
+rejections with their Excel row numbers, dimension coverage, punch-hour
+distribution and repeat-punch candidates. It reads the file and nothing else —
+no database, no login, no network. Personal fields are masked unless you pass
+`--unmasked`.
 
 Single tests:
 

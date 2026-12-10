@@ -38,7 +38,13 @@ npm run build                     # tsc -b + vite build into apps/web/dist
 npm run lint                      # oxlint
 npm test                          # web + automation
 npm run fixtures                  # regenerate synthetic workbooks
+npm run inspect -- "<workbook>"   # dry-run a workbook through the import rules
 ```
+
+`npm run inspect` is the fastest way to check a change against real data: it
+runs Parse.js and Batch.js over a workbook and prints counts, rejections and
+distributions without a database or a login. It masks personal fields by
+default — keep it that way when pasting output anywhere.
 
 Single tests:
 
