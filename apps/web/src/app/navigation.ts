@@ -6,26 +6,35 @@ export type NavItem = {
   permission: Permission
   /** Shown in the mobile bottom bar. Keep this list short. */
   primary?: boolean
+  /** False while the page is still a placeholder. Such items are kept here so
+   *  the spec's menu stays documented and re-enabling one is a single flag, but
+   *  they are hidden: a menu full of "coming in Milestone 4" cards makes the
+   *  working pages harder to find and says nothing useful. The routes still
+   *  exist, so a saved link does not 404. */
+  built?: boolean
 }
 
-/** Main navigation from PRD 9.1, in spec order. Visibility is permission-driven;
+/** The full menu from PRD 9.1, in spec order. Visibility is permission-driven;
  *  RLS remains the enforcement layer. */
-export const NAV_ITEMS: NavItem[] = [
-  { path: '/', label: 'Overview', permission: 'dashboard.view', primary: true },
-  { path: '/analytics/daily', label: 'Daily Analytics', permission: 'analytics.view', primary: true },
+export const ALL_NAV_ITEMS: NavItem[] = [
+  { path: '/', label: 'Overview', permission: 'dashboard.view', primary: true, built: true },
+  { path: '/analytics/daily', label: 'Daily Analytics', permission: 'analytics.view' },
   { path: '/analytics/departments', label: 'Department Analytics', permission: 'analytics.view' },
   { path: '/analytics/contractors', label: 'Contractor Analytics', permission: 'analytics.view' },
   { path: '/analytics/canteens', label: 'Canteen Analytics', permission: 'analytics.view' },
   { path: '/analytics/employees', label: 'Employee Analytics', permission: 'employee.view' },
-  { path: '/punches', label: 'Punch Explorer', permission: 'punch.view', primary: true },
+  { path: '/punches', label: 'Punch Explorer', permission: 'punch.view', primary: true, built: true },
   { path: '/duplicates', label: 'Duplicate Review', permission: 'duplicates.review' },
   { path: '/reports', label: 'Custom Reports', permission: 'reports.view' },
-  { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.view', primary: true },
+  { path: '/imports/upload', label: 'Upload Workbook', permission: 'imports.view', primary: true, built: true },
   { path: '/imports', label: 'Import History', permission: 'imports.view' },
   { path: '/automation', label: 'Email Automation', permission: 'automation.manage' },
-  { path: '/mappings/employees', label: 'Employee Mapping', permission: 'mappings.manage' },
+  { path: '/mappings/employees', label: 'Employee Mapping', permission: 'mappings.manage', primary: true, built: true },
   { path: '/mappings/canteens', label: 'Canteen Mapping', permission: 'mappings.manage' },
   { path: '/users', label: 'Users & Roles', permission: 'users.view' },
   { path: '/audit', label: 'Audit Logs', permission: 'audit.view' },
   { path: '/settings', label: 'Settings', permission: 'settings.manage' },
 ]
+
+/** What the sidebar renders: the pages that actually do something. */
+export const NAV_ITEMS: NavItem[] = ALL_NAV_ITEMS.filter((item) => item.built)
