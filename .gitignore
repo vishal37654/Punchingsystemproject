@@ -43,3 +43,7 @@ playwright-report/
 test-results/
 .vite/
 *.tsbuildinfo
+
+# Customer-supplied brand artwork: licensed to them, not to this repo.
+apps/web/public/brand/*
+!apps/web/public/brand/README.md

@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useLocation } from 'react-router-dom'
 import { z } from 'zod'
+
+import { Logo } from '@/components/Logo'
 import { useAuth } from './AuthProvider'
 
 const schema = z.object({
@@ -39,8 +41,14 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-slate-100 p-6">
+    <div className="grid min-h-dvh place-items-center bg-shell p-6">
       <div className="card w-full max-w-sm p-6">
+        <Logo
+          className="mb-4 h-9"
+          wordmark={
+            <p className="mb-4 text-base font-extrabold tracking-tight text-flame-500">CANTEEN</p>
+          }
+        />
         <h1 className="text-xl font-semibold text-slate-900">Canteen Punching Management</h1>
         <p className="mt-1 text-sm text-slate-600">Sign in to continue.</p>
 

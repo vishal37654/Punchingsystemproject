@@ -15,6 +15,7 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
+import { Logo } from '@/components/Logo'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS, type NavItem } from './navigation'
@@ -50,11 +51,24 @@ function NavItems({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
   )
 }
 
-function Brand() {
+function Wordmark() {
   return (
     <div className="flex items-baseline gap-2">
       <span className="text-base font-extrabold tracking-tight text-flame-500">CANTEEN</span>
       <span className="text-sm font-semibold text-white">Punching</span>
+    </div>
+  )
+}
+
+/** On the dark rail the supplied artwork sits on a white plate rather than
+ *  being recoloured: a logo is not ours to invert. */
+function Brand() {
+  return (
+    <div className="flex items-center gap-2">
+      <Logo
+        wordmark={<Wordmark />}
+        className="h-7 max-w-36 rounded-md bg-white px-2 py-1"
+      />
       <span className="rounded-md bg-accent-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
         V1
       </span>
@@ -75,7 +89,8 @@ export function AppShell() {
       <aside className="hidden bg-navy-900 lg:flex lg:flex-col">
         <div className="px-5 py-5">
           <Brand />
-          <p className="mt-1 text-xs text-slate-400">Punch analytics</p>
+          <p className="mt-2 text-sm font-semibold text-white">Canteen Punching</p>
+          <p className="text-xs text-slate-400">Punch analytics</p>
         </div>
         <nav aria-label="Main" className="flex-1 space-y-1.5 px-3">
           <NavItems items={visible} />
