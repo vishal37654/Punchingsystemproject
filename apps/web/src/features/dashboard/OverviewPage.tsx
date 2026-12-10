@@ -24,12 +24,17 @@ const SOURCES = [
 
 function Kpi({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
-      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+    <div className="card p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="mt-1 text-3xl font-bold text-slate-900">{value}</p>
+      {note && <p className="mt-1 text-xs text-slate-400">{note}</p>}
     </div>
   )
+}
+
+/** Renders a tile only when its count is above zero. */
+function whenAny(value: number | undefined, render: (value: number) => React.ReactNode) {
+  return Number(value ?? 0) > 0 ? render(Number(value)) : null
 }
 
 export function OverviewPage() {
@@ -55,7 +60,7 @@ export function OverviewPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-semibold text-slate-900">Overview</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Overview</h1>
         {/* Every KPI must state its source and date scope (PRD 9.2). */}
         <p className="mt-1 text-sm text-slate-600">
           {sourceLabel} · {from} to {to}
@@ -121,7 +126,7 @@ export function OverviewPage() {
         <Kpi
           label="Punch rows"
           value={formatCount(data?.total_punch_rows)}
-          note="Accepted source rows — not a meal count"
+          note={`Accepted source rows, ${formatCount(data?.rejected_rows)} rejected — not a meal count`}
         />
         <Kpi
           label="Unique employees"
@@ -134,13 +139,23 @@ export function OverviewPage() {
           value={formatCount(data?.contractors)}
           note="CONTRACT LIST only"
         />
-        <Kpi
-          label="Canteen locations"
-          value={formatCount(data?.canteen_locations)}
-          note="Approved Door mappings only"
-        />
-        <Kpi label="Duplicate candidates" value={formatCount(data?.duplicate_candidates)} />
-        <Kpi label="Rejected rows" value={formatCount(data?.rejected_rows)} />
+        {/* Hidden while empty. Each of these counts something that does not
+            exist yet - no Door mapping is approved, nothing has been flagged -
+            and a row of zeroes reads as a broken dashboard rather than as an
+            empty one. They reappear the moment there is something to report.
+            Rejected rows is NOT in this list: zero rejected is a reconciliation
+            result, not an absence, so it moved into the Punch rows note where
+            it is always visible. */}
+        {whenAny(data?.canteen_locations, (value) => (
+          <Kpi
+            label="Canteen locations"
+            value={formatCount(value)}
+            note="Approved Door mappings only"
+          />
+        ))}
+        {whenAny(data?.duplicate_candidates, (value) => (
+          <Kpi label="Duplicate candidates" value={formatCount(value)} note="Flagged, never auto-deleted" />
+        ))}
         <Kpi
           label="Last successful import"
           value={data?.last_import_at ? format(new Date(data.last_import_at), 'dd MMM yyyy HH:mm') : '—'}
@@ -149,8 +164,8 @@ export function OverviewPage() {
       </section>
 
       <p className="text-xs text-slate-500">
-        Charts and breakdowns arrive with Milestone 4. Totals reconcile to accepted source rows for
-        the selected scope only.
+        Totals reconcile to accepted source rows for the selected scope only. Tiles with nothing to
+        report are hidden until they have something.
       </p>
     </div>
   )
