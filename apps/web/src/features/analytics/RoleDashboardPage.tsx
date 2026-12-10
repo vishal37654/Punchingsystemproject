@@ -47,7 +47,14 @@ import {
 } from '@/lib/civil'
 import { supabase } from '@/lib/supabase'
 import { formatCount } from '@/lib/utils'
-import { VIZ, axisProps, fillHours, minutesToClock, timeToMinutes } from '@/lib/viz'
+import {
+  axisPropsFor,
+  fillHours,
+  minutesToClock,
+  timeToMinutes,
+  tooltipPropsFor,
+  useViz,
+} from '@/lib/viz'
 
 type Role = {
   source_sheet: 'CONTRACT' | 'EXECUTIVE'
@@ -143,17 +150,11 @@ function ChartCard({
   )
 }
 
-const tooltipStyle = {
-  contentStyle: {
-    borderRadius: 8,
-    border: `1px solid ${VIZ.grid}`,
-    fontSize: 12,
-    boxShadow: '0 4px 12px rgb(0 0 0 / 0.08)',
-  },
-  cursor: { fill: 'rgb(37 125 224 / 0.06)' },
-} as const
-
 export function RoleDashboardPage() {
+  const VIZ = useViz()
+  const axisProps = axisPropsFor(VIZ)
+  const tooltipStyle = tooltipPropsFor(VIZ)
+
   const [range, setRange] = useState<CivilRange>(() => {
     const start = new Date()
     start.setDate(start.getDate() - 29)

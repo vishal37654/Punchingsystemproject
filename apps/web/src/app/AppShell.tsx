@@ -11,12 +11,13 @@
  * control.
  */
 
-import { LogOut, Menu, X } from 'lucide-react'
+import { LogOut, Menu, Moon, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { Logo } from '@/components/Logo'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { setTheme, useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS, type NavItem } from './navigation'
 
@@ -51,6 +52,32 @@ function NavItems({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
   )
 }
 
+/** A switch, labelled by what it will do, not by what is on. The icon alone
+ *  is ambiguous in both states; the title and the accessible name say it. */
+function ThemeToggle({ className }: { className?: string }) {
+  const theme = useTheme()
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next)}
+      title={`Switch to ${next} mode`}
+      aria-label={`Switch to ${next} mode`}
+      className={cn(
+        'inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition',
+        className,
+      )}
+    >
+      {theme === 'dark' ? (
+        <Sun className="size-4" aria-hidden />
+      ) : (
+        <Moon className="size-4" aria-hidden />
+      )}
+      <span className="capitalize">{next} mode</span>
+    </button>
+  )
+}
+
 function Wordmark() {
   return (
     <div className="flex items-baseline gap-2">
@@ -67,7 +94,10 @@ function Brand() {
     <div className="flex items-center gap-2">
       <Logo
         wordmark={<Wordmark />}
-        className="h-7 max-w-36 rounded-md bg-white px-2 py-1"
+        // An explicit white, not the bg-white utility: that one is remapped to
+        // a dark surface in dark mode, and the plate exists so the artwork is
+        // never asked to sit on - or be inverted for - a dark background.
+        className="h-7 max-w-36 rounded-md bg-[#ffffff] px-2 py-1"
       />
       <span className="rounded-md bg-accent-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
         V1
@@ -95,18 +125,21 @@ export function AppShell() {
         <nav aria-label="Main" className="flex-1 space-y-1.5 px-3">
           <NavItems items={visible} />
         </nav>
-        <div className="border-t border-navy-700 px-5 py-4">
-          <p className="truncate text-xs font-medium text-slate-200">
-            {profile?.display_name ?? 'Signed in'}
-          </p>
-          <button
-            type="button"
-            onClick={signOut}
-            className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white"
-          >
-            <LogOut className="size-3.5" aria-hidden />
-            Sign out
-          </button>
+        <div className="space-y-2 border-t border-navy-700 px-3 py-4">
+          <ThemeToggle className="w-full text-slate-300 hover:bg-navy-700 hover:text-white" />
+          <div className="px-2">
+            <p className="truncate text-xs font-medium text-slate-200">
+              {profile?.display_name ?? 'Signed in'}
+            </p>
+            <button
+              type="button"
+              onClick={signOut}
+              className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white"
+            >
+              <LogOut className="size-3.5" aria-hidden />
+              Sign out
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -123,9 +156,12 @@ export function AppShell() {
             <Menu className="size-5" aria-hidden />
           </button>
           <Brand />
-          <button type="button" onClick={signOut} className="text-xs text-slate-300">
-            Sign out
-          </button>
+          <div className="flex items-center gap-1">
+            <ThemeToggle className="text-slate-300 [&_span]:hidden" />
+            <button type="button" onClick={signOut} className="text-xs text-slate-300">
+              Sign out
+            </button>
+          </div>
         </header>
 
         {drawerOpen && (

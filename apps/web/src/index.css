@@ -86,3 +86,76 @@ body {
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-accent-600;
 }
+
+/**
+ * Dark mode.
+ *
+ * Selected, not inverted. The surfaces below were picked for a dark background
+ * and the chart series was re-validated against this card colour with the
+ * palette script - nothing here is a programmatic flip of the light theme.
+ *
+ * The rules remap the handful of neutral utilities this app actually uses,
+ * rather than every page spelling out a `dark:` twin of every class. One place
+ * to read, one place to change. The trade is that a page using a slate step
+ * not listed here will not follow into dark mode; add the step when that
+ * happens rather than scattering variants.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark body {
+  background-color: #0b111f;
+  color: #e2e8f0;
+}
+
+.dark .card {
+  background-color: #141d31;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 10px 30px -14px rgb(0 0 0 / 0.6);
+}
+
+.dark .well {
+  background-color: #0f1729;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  color: #e2e8f0;
+}
+
+.dark .section-title {
+  color: #94a3b8;
+}
+
+/* Neutral remap. Text first, then surfaces, then lines. */
+.dark .text-slate-900 { color: #f1f5f9; }
+.dark .text-slate-800 { color: #e2e8f0; }
+.dark .text-slate-700 { color: #cbd5e1; }
+.dark .text-slate-600 { color: #a8b3c4; }
+.dark .text-slate-500 { color: #94a3b8; }
+.dark .text-slate-400 { color: #7c8aa0; }
+
+.dark .bg-white { background-color: #141d31; }
+.dark .bg-slate-50 { background-color: #18223a; }
+.dark .bg-slate-50\/80 { background-color: #161f34; }
+.dark .bg-slate-100 { background-color: #1d2742; }
+.dark .bg-shell { background-color: #0b111f; }
+
+.dark .border-slate-100 { border-color: #223052; }
+.dark .border-slate-200 { border-color: #2a3a5e; }
+.dark .divide-slate-100 > * + * { border-color: #223052; }
+
+.dark .hover\:bg-slate-50:hover { background-color: #1b2540; }
+.dark .hover\:bg-slate-100:hover { background-color: #1d2742; }
+.dark .hover\:text-slate-900:hover { color: #f1f5f9; }
+
+/* Accent tints need more ink behind them on a dark card. */
+.dark .bg-accent-50 { background-color: #232a56; }
+.dark .text-accent-700 { color: #a5b0ff; }
+.dark .hover\:bg-accent-50:hover { background-color: #1e254a; }
+
+/* The calendar draws from its own variables, so it is themed by name. */
+.dark .rdp-root {
+  --rdp-accent-color: #818cf8;
+  --rdp-accent-background-color: #232a56;
+  color: #e2e8f0;
+}
+.dark .rdp-day:not(.rdp-selected) .rdp-day_button:hover { background-color: #1d2742; }
+.dark .rdp-outside { opacity: 0.45; }

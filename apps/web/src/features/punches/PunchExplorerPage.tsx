@@ -12,7 +12,7 @@
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Columns3, Filter, Search } from 'lucide-react'
+import { Filter, Search } from 'lucide-react'
 import { useState } from 'react'
 
 import { DateRangePicker, type CivilRange } from '@/components/DateRangePicker'
@@ -36,54 +36,19 @@ type PunchRow = {
   department_snapshot: string | null
   punch_date: string
   punch_time: string | null
-  event_semantics_status: string
 }
 
-type ColumnKey =
-  | 'sno'
-  | 'date'
-  | 'time'
-  | 'source'
-  | 'identifier'
-  | 'name'
-  | 'department'
-  | 'status'
+type ColumnKey = 'sno' | 'date' | 'time' | 'source' | 'identifier' | 'name' | 'department'
 
-const COLUMNS: { key: ColumnKey; label: string; locked?: boolean }[] = [
-  { key: 'sno', label: 'S.No', locked: true },
-  { key: 'date', label: 'Date', locked: true },
+const COLUMNS: { key: ColumnKey; label: string }[] = [
+  { key: 'sno', label: 'S.No' },
+  { key: 'date', label: 'Date' },
   { key: 'time', label: 'Time' },
   { key: 'source', label: 'Source' },
   { key: 'identifier', label: 'Identifier' },
   { key: 'name', label: 'Name' },
   { key: 'department', label: 'Department' },
-  { key: 'status', label: 'Status' },
 ]
-
-/** punch_events.event_semantics_status is CONFIRMED or UNCONFIRMED, and
- *  nothing else - so neither is this.
- *
- *  CONFIRMED is not assumed for anything. The meaning of the EXECUTIVE sheet's
- *  time column is still an open question (spec 19), so every row there reads
- *  UNCONFIRMED, and the pill says it in amber rather than dressing it green.
- *  The word is on the pill, not only the colour. */
-function StatusPill({ status }: { status: string }) {
-  const confirmed = status === 'CONFIRMED'
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-        confirmed ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700',
-      )}
-    >
-      <span
-        className={cn('size-1.5 rounded-full', confirmed ? 'bg-emerald-500' : 'bg-amber-500')}
-        aria-hidden
-      />
-      {confirmed ? 'Confirmed' : 'Unconfirmed'}
-    </span>
-  )
-}
 
 export function PunchExplorerPage() {
   const [range, setRange] = useState<CivilRange>(() => {
@@ -96,10 +61,6 @@ export function PunchExplorerPage() {
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState<number>(10)
   const [filtersOpen, setFiltersOpen] = useState(true)
-  const [columnsOpen, setColumnsOpen] = useState(false)
-  const [hidden, setHidden] = useState<Set<ColumnKey>>(() => new Set())
-
-  const shown = COLUMNS.filter((c) => !hidden.has(c.key))
 
   const { data, error, isPending } = useQuery({
     queryKey: ['punch-events', range, source, search, page, pageSize],
@@ -109,7 +70,7 @@ export function PunchExplorerPage() {
         .from('punch_events')
         .select(
           'id, source_sheet, source_employee_identifier, employee_name_snapshot,' +
-            ' department_snapshot, punch_date, punch_time, event_semantics_status',
+            ' department_snapshot, punch_date, punch_time',
           { count: 'exact' },
         )
         .gte('punch_date', range.from)
@@ -164,8 +125,6 @@ export function PunchExplorerPage() {
         return row.employee_name_snapshot ?? '—'
       case 'department':
         return row.department_snapshot ?? '—'
-      case 'status':
-        return <StatusPill status={row.event_semantics_status} />
     }
   }
 
@@ -261,45 +220,6 @@ export function PunchExplorerPage() {
               </span>
             </label>
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setColumnsOpen((v) => !v)}
-                aria-expanded={columnsOpen}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent-600 px-3 py-2 text-sm font-medium text-white hover:bg-accent-700"
-              >
-                <Columns3 className="size-4" aria-hidden />
-                Columns
-              </button>
-              {columnsOpen && (
-                <div className="absolute right-0 z-20 mt-2 w-52 rounded-xl bg-white p-2 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.35)]">
-                  {COLUMNS.map((column) => (
-                    <label
-                      key={column.key}
-                      className={cn(
-                        'flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm',
-                        column.locked ? 'text-slate-400' : 'text-slate-700 hover:bg-slate-50',
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={!hidden.has(column.key)}
-                        disabled={column.locked}
-                        onChange={() =>
-                          setHidden((current) => {
-                            const next = new Set(current)
-                            if (next.has(column.key)) next.delete(column.key)
-                            else next.add(column.key)
-                            return next
-                          })
-                        }
-                      />
-                      {column.label}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         </div>
 
@@ -307,14 +227,14 @@ export function PunchExplorerPage() {
           <table className="w-full border-separate border-spacing-0 text-left text-sm">
             <thead>
               <tr className="bg-navy-800 text-xs font-semibold text-white">
-                {shown.map((column, i) => (
+                {COLUMNS.map((column, i) => (
                   <th
                     key={column.key}
                     scope="col"
                     className={cn(
                       'whitespace-nowrap px-4 py-3',
                       i === 0 && 'rounded-l-xl',
-                      i === shown.length - 1 && 'rounded-r-xl',
+                      i === COLUMNS.length - 1 && 'rounded-r-xl',
                     )}
                   >
                     {column.label}
@@ -325,14 +245,14 @@ export function PunchExplorerPage() {
             <tbody>
               {isPending && (
                 <tr>
-                  <td colSpan={shown.length} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={COLUMNS.length} className="px-4 py-10 text-center text-slate-500">
                     Loading…
                   </td>
                 </tr>
               )}
               {!isPending && data?.rows.length === 0 && (
                 <tr>
-                  <td colSpan={shown.length} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={COLUMNS.length} className="px-4 py-10 text-center text-slate-500">
                     No punches in this range.
                   </td>
                 </tr>
@@ -346,7 +266,7 @@ export function PunchExplorerPage() {
                     'hover:bg-accent-50',
                   )}
                 >
-                  {shown.map((column) => (
+                  {COLUMNS.map((column) => (
                     <td key={column.key} className="whitespace-nowrap px-4 py-3">
                       {cell(column.key, row, index)}
                     </td>

@@ -7,6 +7,20 @@
     <meta name="theme-color" content="#0f172a" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Canteen Punching Management</title>
+    <script>
+      // Before first paint, so a dark user never sees a white flash. Mirrors
+      // lib/theme.ts: an explicit choice wins, otherwise the system preference.
+      (function () {
+        try {
+          var saved = localStorage.getItem('canteen.theme')
+          var dark =
+            saved === 'dark' ||
+            (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.toggle('dark', dark)
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

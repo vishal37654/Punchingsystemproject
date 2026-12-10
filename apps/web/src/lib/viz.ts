@@ -10,7 +10,10 @@
  * alone carrying the value.
  */
 
-export const VIZ = {
+import { useTheme } from './theme'
+
+
+export const LIGHT_VIZ = {
   surface: '#ffffff',
   plane: '#f9f9f9',
   grid: '#e7e7e7',
@@ -20,14 +23,60 @@ export const VIZ = {
    *  Slot 1 is the interface accent, so a chart mark and a button agree.
    *  Re-validated after the swap: lightness band, chroma floor, CVD separation
    *  (worst adjacent dE 12.6 deutan) and the normal-vision floor all pass. */
-  series: ['#6366f1', '#f47230', '#00b894'] as const,
+  series: ['#6366f1', '#f47230', '#00b894'],
 }
 
-export const axisProps = {
-  stroke: VIZ.grid,
-  tick: { fill: VIZ.inkMuted, fontSize: 11 },
-  tickLine: false,
-} as const
+/** Dark is a SELECTED theme, never an inversion of the light one.
+ *
+ *  The series was re-validated with the palette script against the dark card
+ *  colour (#141d31) rather than assumed to survive the move: lightness band,
+ *  chroma floor, CVD separation (worst adjacent dE 12.2 protan) and contrast
+ *  all pass. The light-mode hues fail the dark lightness band outright, which
+ *  is exactly why a flip is not good enough. */
+export const DARK_VIZ: typeof LIGHT_VIZ = {
+  surface: '#141d31',
+  plane: '#0f1729',
+  grid: '#2a3a5e',
+  ink: '#e2e8f0',
+  inkMuted: '#94a3b8',
+  series: ['#7c86ef', '#e8792a', '#12a98f'],
+}
+
+export type VizTokens = typeof LIGHT_VIZ
+
+/** The light tokens, for the few places that are light whatever the theme. */
+export const VIZ = LIGHT_VIZ
+
+export function vizFor(theme: 'light' | 'dark'): VizTokens {
+  return theme === 'dark' ? DARK_VIZ : LIGHT_VIZ
+}
+
+/** Recharts takes colours as props, so the chart has to be told the theme. */
+export function useViz(): VizTokens {
+  return vizFor(useTheme())
+}
+
+export function axisPropsFor(viz: VizTokens) {
+  return {
+    stroke: viz.grid,
+    tick: { fill: viz.inkMuted, fontSize: 11 },
+    tickLine: false,
+  } as const
+}
+
+export function tooltipPropsFor(viz: VizTokens) {
+  return {
+    contentStyle: {
+      borderRadius: 8,
+      border: `1px solid ${viz.grid}`,
+      background: viz.surface,
+      color: viz.ink,
+      fontSize: 12,
+      boxShadow: '0 4px 12px rgb(0 0 0 / 0.18)',
+    },
+    cursor: { fill: `${viz.series[0]}14` },
+  } as const
+}
 
 /** 0–23 with gaps filled, so an empty hour reads as a gap rather than vanishing. */
 export function fillHours(counts: Map<number, number>) {
