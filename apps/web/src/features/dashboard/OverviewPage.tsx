@@ -41,14 +41,31 @@ export function OverviewPage() {
   const [from, setFrom] = useState(() => format(subDays(new Date(), 29), 'yyyy-MM-dd'))
   const [to, setTo] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [source, setSource] = useState<string>('all')
+  const [department, setDepartment] = useState<string>('all')
+
+  /** Scoped to the same range and worksheet, so the list never offers a
+   *  department that would come back empty. */
+  const departments = useQuery({
+    queryKey: ['punch-departments', from, to, source],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_punch_departments', {
+        p_from: from,
+        p_to: to,
+        p_sheet: source === 'all' ? null : source,
+      })
+      if (error) throw error
+      return (data ?? []) as { department: string; punches: number }[]
+    },
+  })
 
   const { data, error, isPending } = useQuery({
-    queryKey: ['dashboard-summary', from, to, source],
+    queryKey: ['dashboard-summary', from, to, source, department],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_dashboard_summary', {
         p_from: from,
         p_to: to,
         p_source: source === 'all' ? null : source,
+        p_department: department === 'all' ? null : department,
       })
       if (error) throw error
       return (Array.isArray(data) ? data[0] : data) as DashboardSummary | null
@@ -64,6 +81,7 @@ export function OverviewPage() {
         {/* Every KPI must state its source and date scope (PRD 9.2). */}
         <p className="mt-1 text-sm text-slate-600">
           {sourceLabel} · {from} to {to}
+          {department !== 'all' && ` · ${department}`}
         </p>
       </header>
 
@@ -101,12 +119,35 @@ export function OverviewPage() {
           <select
             id="source"
             value={source}
-            onChange={(event) => setSource(event.target.value)}
+            onChange={(event) => {
+              // A department from the old worksheet may not exist in the new
+              // one, which would silently return zeroes.
+              setDepartment('all')
+              setSource(event.target.value)
+            }}
             className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
           >
             {SOURCES.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="department" className="block text-xs font-medium text-slate-700">
+            Department
+          </label>
+          <select
+            id="department"
+            value={department}
+            onChange={(event) => setDepartment(event.target.value)}
+            className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+          >
+            <option value="all">All departments</option>
+            {(departments.data ?? []).map((option) => (
+              <option key={option.department} value={option.department}>
+                {option.department} ({formatCount(option.punches)})
               </option>
             ))}
           </select>
@@ -165,7 +206,8 @@ export function OverviewPage() {
 
       <p className="text-xs text-slate-500">
         Totals reconcile to accepted source rows for the selected scope only. Tiles with nothing to
-        report are hidden until they have something.
+        report are hidden until they have something. Rejected rows are counted per import batch, so
+        a department filter does not reach them: a rejected row never became a punch.
       </p>
     </div>
   )

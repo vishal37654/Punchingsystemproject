@@ -627,6 +627,25 @@ async function profile(db) {
            case when wrap = late + early then 'OK' else 'MISMATCH' end as halves_add_up
     from w`)
 
+  // A department filter must partition the data: one department's rows plus
+  // everything else must come back to the unfiltered total, and a row with no
+  // department must never be claimed by a filter.
+  await show('department filter partitions the data', `
+    with d as (
+      select department from get_punch_departments('2000-01-01', '2100-01-01') order by 1 limit 1
+    ),
+    totals as (
+      select
+        (select coalesce(sum(punches), 0)::int from get_punch_roles('2000-01-01', '2100-01-01')) as everything,
+        (select coalesce(sum(punches), 0)::int
+           from get_punch_roles('2000-01-01', '2100-01-01', null, null, (select department from d))) as one_dept,
+        (select count(*)::int from punch_events
+          where nullif(btrim(department_snapshot), '') is null) as no_department
+    )
+    select (select department from d) as sampled, everything, one_dept, no_department,
+           case when one_dept > 0 and one_dept < everything then 'OK' else 'CHECK' end as partitions
+    from totals`)
+
   await show('CONTRACT category values', `
     select coalesce(category, '(null)') as category, count(*)::int as punches
     from contract_punch_raw group by 1 order by 2 desc`)

@@ -159,9 +159,10 @@ export function RoleDashboardPage() {
   const [role, setRole] = useState<Role | null>(null)
   const [person, setPerson] = useState<Member | null>(null)
   const [memberSearch, setMemberSearch] = useState('')
-  /** Set by clicking a bar in the breakdown chart. Narrows the people list to
-   *  one Door or one department. */
-  const [placeFilter, setPlaceFilter] = useState<string | null>(null)
+  /** A department, chosen from the filter or by clicking a bar. Null is no
+   *  filter. This one goes to the database, so every figure on the page
+   *  follows it - not just the list that happened to be loaded. */
+  const [department, setDepartment] = useState<string | null>(null)
 
   const rpc = <T,>(fn: string, args: Record<string, unknown>) => async () => {
     const { data, error } = await supabase.rpc(fn, args)
@@ -175,11 +176,26 @@ export function RoleDashboardPage() {
   const timeArgs = {
     p_time_from: timeActive ? timeWindow.from : null,
     p_time_to: timeActive ? timeWindow.to : null,
+    p_department: department,
   }
 
   const roles = useQuery({
     queryKey: ['punch-roles', range, timeArgs],
     queryFn: rpc<Role[]>('get_punch_roles', { p_from: range.from, p_to: range.to, ...timeArgs }),
+  })
+
+  /** Options for the department filter, scoped to the range and the role, so
+   *  it never offers one that would come back empty. */
+  const departmentOptions = useQuery({
+    queryKey: ['punch-departments', range, role?.source_sheet, role?.category, timeArgs.p_time_from, timeArgs.p_time_to],
+    queryFn: rpc<{ department: string; punches: number }[]>('get_punch_departments', {
+      p_from: range.from,
+      p_to: range.to,
+      p_sheet: role?.source_sheet ?? null,
+      p_category: role?.category ?? null,
+      p_time_from: timeArgs.p_time_from,
+      p_time_to: timeArgs.p_time_to,
+    }),
   })
 
   /** The role card was counted under whatever filters were set when it was
@@ -235,6 +251,7 @@ export function RoleDashboardPage() {
         .lte('punch_date', range.to)
       // The same window the RPCs apply, including the wrap past midnight, so
       // one person's view never disagrees with the role they came from.
+      if (department) query = query.eq('department_snapshot', department)
       if (timeActive) {
         query =
           timeWindow.from <= timeWindow.to
@@ -276,20 +293,14 @@ export function RoleDashboardPage() {
 
   const filteredMembers = useMemo(() => {
     const term = memberSearch.trim().toLowerCase()
-    let rows = members.data ?? []
-    if (placeFilter) {
-      // The members RPC returns each person's departments as one joined string,
-      // so this narrows what was already fetched. A Door is not in that string,
-      // so a Door click filters nothing here and the chip says what it did.
-      rows = rows.filter((m) => (m.departments ?? '').includes(placeFilter))
-    }
+    const rows = members.data ?? []
     if (!term) return rows
     return rows.filter(
       (m) =>
         m.identifier.toLowerCase().includes(term) ||
         (m.employee_name ?? '').toLowerCase().includes(term),
     )
-  }, [members.data, memberSearch, placeFilter])
+  }, [members.data, memberSearch])
 
   const personPlot = useMemo(() => {
     const dates = [...new Set((personPunches.data ?? []).map((p) => p.punch_date))].sort()
@@ -351,6 +362,11 @@ export function RoleDashboardPage() {
                 {to12Hour(timeWindow.from)}–{to12Hour(timeWindow.to)}
               </span>
             )}
+            {department && (
+              <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700">
+                {department}
+              </span>
+            )}
             {person && (
               <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700">
                 {person.employee_name ?? person.identifier}
@@ -367,7 +383,6 @@ export function RoleDashboardPage() {
               setRole(null)
               setPerson(null)
               setMemberSearch('')
-              setPlaceFilter(null)
             }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm text-slate-600 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)] hover:text-slate-900"
             >
@@ -375,6 +390,22 @@ export function RoleDashboardPage() {
               All roles
             </button>
           )}
+          <select
+            value={department ?? ''}
+            aria-label="Department"
+            onChange={(e) => {
+              setDepartment(e.target.value === '' ? null : e.target.value)
+              setPerson(null)
+            }}
+            className="rounded-xl bg-white px-3 py-2 text-sm text-slate-600 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_6px_18px_-10px_rgb(15_23_42/0.25)]"
+          >
+            <option value="">All departments</option>
+            {(departmentOptions.data ?? []).map((d) => (
+              <option key={d.department} value={d.department}>
+                {d.department} ({formatCount(Number(d.punches))})
+              </option>
+            ))}
+          </select>
           <DateRangePicker
             value={range}
             onChange={(next) => { setRange(next); setPerson(null) }}
@@ -685,11 +716,15 @@ export function RoleDashboardPage() {
                     fill={VIZ.series[0]}
                     radius={[0, 4, 4, 0]}
                     maxBarSize={16}
-                    cursor="pointer"
+                    cursor={role.source_sheet === 'CONTRACT' ? undefined : 'pointer'}
                     onClick={(bar) => {
+                      // Door is a location, not a department. Clicking one
+                      // cannot set the department filter without lying about
+                      // what was filtered, so the CONTRACT chart is read-only.
+                      if (role.source_sheet === 'CONTRACT') return
                       const name = (bar as unknown as { name?: string })?.name
-                      if (!name) return
-                      setPlaceFilter((current) => (current === name ? null : name))
+                      if (!name || name.startsWith('Other (') || name === 'Not recorded') return
+                      setDepartment((current) => (current === name ? null : name))
                       setPerson(null)
                     }}
                     {...motionLate}
@@ -728,13 +763,13 @@ export function RoleDashboardPage() {
                     <X className="size-3" aria-hidden />
                   </button>
                 )}
-                {placeFilter && (
+                {department && (
                   <button
                     type="button"
-                    onClick={() => setPlaceFilter(null)}
+                    onClick={() => setDepartment(null)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-2.5 py-1 text-xs font-medium text-accent-700"
                   >
-                    {placeFilter}
+                    {department}
                     <X className="size-3" aria-hidden />
                   </button>
                 )}

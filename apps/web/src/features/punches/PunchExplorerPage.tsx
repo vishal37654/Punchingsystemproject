@@ -26,6 +26,7 @@ import { cn, formatCount } from '@/lib/utils'
 const PAGE_SIZES = [10, 25, 50, 100] as const
 
 const ALL_ROLES = 'all'
+const ALL_DEPARTMENTS = 'all'
 
 type PunchRow = {
   id: string
@@ -61,6 +62,7 @@ export function PunchExplorerPage() {
     return { from: toCivil(start), to: toCivil(new Date()) }
   })
   const [role, setRole] = useState<string>(ALL_ROLES)
+  const [department, setDepartment] = useState<string>(ALL_DEPARTMENTS)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState<number>(10)
@@ -80,8 +82,25 @@ export function PunchExplorerPage() {
     },
   })
 
+  /** Scoped to the chosen range and role, so the list never offers a
+   *  department that would come back empty. */
+  const departments = useQuery({
+    queryKey: ['punch-departments', range, role],
+    queryFn: async () => {
+      const parts = role === ALL_ROLES ? null : roleFromKey(role)
+      const { data, error } = await supabase.rpc('get_punch_departments', {
+        p_from: range.from,
+        p_to: range.to,
+        p_sheet: parts?.source_sheet ?? null,
+        p_category: parts?.category ?? null,
+      })
+      if (error) throw error
+      return (data ?? []) as { department: string; punches: number }[]
+    },
+  })
+
   const { data, error, isPending } = useQuery({
-    queryKey: ['punch-events', range, role, search, page, pageSize],
+    queryKey: ['punch-events', range, role, department, search, page, pageSize],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       let query = supabase
@@ -107,6 +126,8 @@ export function PunchExplorerPage() {
             ? query.is('category_snapshot', null)
             : query.eq('category_snapshot', parts.category)
       }
+
+      if (department !== ALL_DEPARTMENTS) query = query.eq('department_snapshot', department)
 
       if (search.trim() !== '') {
         // Identifier or name. Commas would be read as separators by PostgREST's
@@ -186,13 +207,33 @@ export function PunchExplorerPage() {
               <span className="block text-xs font-medium text-slate-600">Role</span>
               <select
                 value={role}
-                onChange={(e) => resetPage(setRole)(e.target.value)}
+                onChange={(e) => {
+                  // A department from the old role may not exist in the new
+                  // one, which would silently return nothing.
+                  setDepartment(ALL_DEPARTMENTS)
+                  resetPage(setRole)(e.target.value)
+                }}
                 className="well mt-1 w-72 px-3 py-2 text-sm"
               >
                 <option value={ALL_ROLES}>All roles</option>
                 {(roles.data ?? []).map((option) => (
                   <option key={roleKey(option)} value={roleKey(option)}>
                     {roleLabel(option)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="block text-xs font-medium text-slate-600">Department</span>
+              <select
+                value={department}
+                onChange={(e) => resetPage(setDepartment)(e.target.value)}
+                className="well mt-1 w-64 px-3 py-2 text-sm"
+              >
+                <option value={ALL_DEPARTMENTS}>All departments</option>
+                {(departments.data ?? []).map((d) => (
+                  <option key={d.department} value={d.department}>
+                    {d.department} ({formatCount(Number(d.punches))})
                   </option>
                 ))}
               </select>
