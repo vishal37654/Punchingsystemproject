@@ -148,7 +148,7 @@ export function AppShell() {
             white: chrome sits behind the data rather than competing with it.
             Only controls that do something are here - the reference bar's
             support and chat glyphs would be buttons that lead nowhere. */}
-        <header className="sticky top-0 z-30 flex items-center gap-2.5 bg-nav px-4 py-2.5 text-white shadow-[0_8px_24px_-18px_rgb(7_47_107/0.9)] lg:px-6">
+        <header className="sticky top-0 z-30 flex items-center gap-2.5 bg-nav px-4 py-2.5 text-white shadow-[0_10px_26px_-20px_rgb(10_82_186/0.95)] lg:px-6">
           <button
             type="button"
             aria-label="Open navigation"
@@ -180,7 +180,7 @@ export function AppShell() {
           </span>
           <span className="hidden min-w-0 lg:block">
             <span className="block font-display text-base font-bold leading-tight">CanteenIQ</span>
-            <span className="block truncate text-[11px] leading-tight text-white/60">
+            <span className="block truncate text-[11px] leading-tight text-white/75">
               Canteen Punch Analytics
             </span>
           </span>
