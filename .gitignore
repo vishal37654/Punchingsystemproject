@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build output
+dist/
+dist-ssr/
+build/
+*.local
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+.clasprc.json
+
+# Real employee data — never commit (see CLAUDE.md)
+CANTEEN PUNCHING DETAILS.xlsx
+*.xlsx
+!test-fixtures/synthetic-*.xlsx
+!test-fixtures/missing-*.xlsx
+!test-fixtures/invalid-*.xlsx
+*.xls
+*.csv
+exports/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Test / cache
+coverage/
+playwright-report/
+test-results/
+.vite/
+*.tsbuildinfo

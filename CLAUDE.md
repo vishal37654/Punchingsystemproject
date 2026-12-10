@@ -1,0 +1,116 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Current state of this repository
+
+Milestone 1 (Foundation) is partially built. `docs/PRD.md` is the authoritative
+specification — 1919 lines, 22 sections, prescriptive about the stack, the table
+definitions, the permission codes and the RPC names. Read it before proposing
+anything structural; follow it or raise the conflict explicitly.
+
+```
+apps/web/              React + TS + Vite PWA: auth, routing, shell, Overview page
+automation/apps-script/ Normalize.js (tested) + Config.js; Gmail/Drive layer not written
+automation/tests/      node --test over the pure normalization logic
+supabase/migrations/   0001..0005 — full v1 schema, RLS, dashboard RPC
+supabase/seed.sql      permissions, roles, role_permissions
+test-fixtures/         4 synthetic workbooks + generate.py
+docs/PRD.md            the spec
+```
+
+`CANTEEN PUNCHING DETAILS.xlsx` is the real source workbook and holds real
+employee data. It is gitignored. Never commit it, never use it as a fixture,
+never put its rows in a demo or a prompt. Use `test-fixtures/` — `generate.py`
+rebuilds those from synthetic people and mirrors every real-file quirk.
+
+The migrations have **never been executed**: no Docker, `psql` or Supabase CLI
+was available in the environment where they were written. Treat them as
+unverified SQL until they have been applied to a scratch Supabase project.
+
+## Commands
+
+```bash
+npm --prefix apps/web install
+cp .env.example apps/web/.env     # fill in the two public Supabase values first
+npm run dev                       # Vite dev server
+npm run build                     # tsc -b + vite build into apps/web/dist
+npm run lint                      # oxlint
+npm test                          # web + automation
+npm run fixtures                  # regenerate synthetic workbooks
+```
+
+Single tests:
+
+```bash
+npm --prefix apps/web run test -- src/app/navigation.test.ts
+npm --prefix apps/web run test -- -t "has unique paths"
+node --test --test-name-pattern "leading zeros" automation/tests/normalize.test.mjs
+```
+
+The app throws on start without `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY`, by design. Both are public; RLS is the access control.
+
+Three `oxlint` warnings in `AuthProvider.tsx` are known and accepted (fast
+refresh prefers one export per file; the effect's `setLoading` is a deliberate
+sync with an external system).
+
+Apps Script has no CLI entry point: the daily job is fired by a time-driven
+trigger, or manually via `runDailyImport()` in the Apps Script editor.
+
+## Architecture
+
+Three runtimes, no always-on server. The no-server constraint is the reason for every stack choice; see spec §7.1–7.3 before suggesting .NET, Python, Render, Vercel or a background worker.
+
+1. **Google Apps Script** (`automation/apps-script/`) — the scheduled ingestion runtime. Owned by the mailbox owner's Google account, timezone `Asia/Kolkata`. Daily: searches Gmail over a 3–7 day rolling lookback, matches sender **and** subject **and** body markers (all three must pass), pulls the `.xlsx` attachment, parses it, and POSTs batched JSON to Supabase. All config and the ingestion secret live in Script Properties, never in source.
+2. **Supabase** (`supabase/`) — PostgreSQL, Auth, Storage, RLS. This is also the backend: business logic goes in SQL views/RPCs, with Edge Functions only for what must not run in a browser.
+3. **React + TypeScript + Vite PWA** (`apps/web/`) — static assets on Cloudflare Pages. Talks to Supabase directly via the anon key; carries no privileged credential.
+
+Stack is fixed by spec §7: Tailwind + shadcn/ui, Recharts, TanStack Table, TanStack Query, React Hook Form + Zod, React Router, Vite PWA plugin.
+
+### Data flows through three layers, never two
+
+`contract_punch_raw` / `executive_punch_raw` (one table per source sheet, all source columns verbatim) → `punch_events` (normalized analytics layer, snapshots + nullable FKs) → SQL RPCs → UI.
+
+The two raw tables are **not** merged and must stay separately addressable. The sheets have different schemas and different coverage, and reports have to be able to say which source a number came from.
+
+### Trust boundaries
+
+- The browser holds only `VITE_SUPABASE_URL` and the anon key. The service-role key must never reach a frontend bundle or a Cloudflare Pages env var.
+- Apps Script authenticates to the ingestion endpoint with its own high-entropy secret (optionally HMAC-SHA256 over timestamp + body, rejecting stale/replayed requests) — independent of user sessions.
+- **Permissions are enforced in the database, not the UI.** RLS on every exposed table, deny by default. Menu visibility is cosmetic. Exports must obey the same row-level rules as the screen. Use the permission codes from spec §4.2 (`dashboard.view`, `imports.retry`, `roles.manage`, …) — not hard-coded role string checks.
+
+## Data handling invariants
+
+These are the traps. Each one spans several spec sections and will silently corrupt data if missed.
+
+- **`CONTRACT LIST` has a blank row 1; headers are on row 2.** Detect or configure the header row. Never assume row 1.
+- **`CONTRACT LIST` also has a blank column A** — the `Sr.No.` header sits in column B. Verified by reading the workbook; the PRD does not mention it. Index columns by resolved header name, never by a fixed offset.
+- **`EXECUTIVES ASSOCIATES APPRENTIC` has its headers on row 1**, unlike the other sheet. Each worksheet gets its own header-row configuration.
+- **`Card Number` arrives as a *number*** in the real file while `Employee Code` arrives as text. This is the concrete path by which a leading zero disappears, so stringify on read.
+- **`EXECUTIVES ASSOCIATES APPRENTIC` has two columns both literally named `Punch Type`** (source columns J and M). Resolve by column *position* into distinct internal names — `punch_type_code` and `punch_type_description`. Do not let one overwrite the other.
+- **Employee codes and card numbers are strings.** Never coerce to numbers; leading zeros are significant. Trim whitespace for matching only, keep the original in the raw row.
+- **Idempotency** is keyed on `email_imports(gmail_message_id, attachment_id)` plus `import_batches.file_sha256`. Re-running the same email or attachment must create zero new records. Do not rely on `is:unread`. Never delete or modify the source email.
+- **Never auto-merge employees by name.** Map via `employee_source_identifiers`; conflicts and ambiguities get flagged for human review, and unmapped records stay visible rather than being dropped or guessed.
+- **Duplicates are flagged, never auto-deleted in v1.** Decisions are recorded with reviewer, reason and timestamp.
+- **The EXECUTIVES sheet has no `Contractor` and no `Door` column.** Contractor and canteen analytics apply to `CONTRACT LIST` only. Don't synthesize the missing dimension.
+- **`Door` is not a canteen** until an approved Door→`canteen_locations` mapping exists.
+- **`Start Time` in the EXECUTIVES sheet is not confirmed to be a punch time.** Same for `Punch Type`, `Clock No` and `Punched@PA`. Do not build first/last-punch or duration logic on unconfirmed semantics — `punch_events.event_semantics_status` exists to carry that uncertainty.
+- **A row count is not a meal count**, and a punch count is not a unique-meal count. Keep raw-row metrics and unique-person metrics visually distinct.
+- Reject or quarantine invalid required values with a row-level error in `processing_errors`. Never invent a value to make a row pass.
+- Reconciliation must hold: source rows = accepted + rejected + blank (reported separately).
+- If Google Drive's XLSX→Sheets conversion alters any punch timestamp, abandon conversion and use a tested JS XLSX parser instead. Never accept a conversion that changes data.
+
+## Blocked work
+
+Spec §19 lists 15 open business questions — the exact sender address, subject rule, body markers, run time, authoritative identifier per sheet, duplicate tolerance, `Start Time` meaning, retention period, and whether this is a demo, a pilot or an operational system.
+
+**Never invent values for these.** Treat them as deployment configuration and leave them unset. Foundation work (schema, auth, RLS, parser, UI shell) is not blocked by them; final matching rules, duplicate classification and first/last-punch analysis are.
+
+## Operational constraints worth knowing before you design
+
+- Apps Script: ~6 min per execution, 90 min/day trigger runtime on consumer accounts. Import must batch its inserts, checkpoint, and resume — one HTTP call per row will not finish.
+- Supabase Free: 500 MB DB, no automatic backups, and a project can be paused after a week of low activity. Manual export procedure is a deliverable, not an optional extra.
+- Cloudflare Workers Free (10 ms CPU) is deliberately **not** the Excel processor. Keep workbook parsing in Apps Script.
+- Timezone is `Asia/Kolkata` everywhere — display and scheduling. A time-driven trigger fires within a window, so call the schedule approximate in the UI.
+- Zero cost is a target, not an SLA. Don't write copy that promises uptime or backups.
